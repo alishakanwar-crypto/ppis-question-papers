@@ -332,13 +332,18 @@ async function loadResults() {
   if (!ID) return; $('rsum').textContent = 'Loading…';
   try { const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + '/results?key=' + encodeURIComponent(KEY)); RES = await r.json(); if (!r.ok) throw new Error(RES.error);
     $('rsum').textContent = RES.count ? `${RES.count} student(s) attempted · class average ${RES.average}%` : 'No student has attempted it yet.';
-    $('res').innerHTML = RES.count ? '<table><tr><th class="n">Q</th><th>Question</th><th class="p">Correct</th><th class="p"></th></tr>' + RES.questions.map(q => `<tr><td class="n">${q.n + 1}</td><td>${esc(q.q)}</td><td class="p">${q.pct}%</td><td class="p ${q.pct < 60 ? 'rev' : 'ret'}">${q.pct < 60 ? 'Revisit' : 'Retained'}</td></tr>`).join('') + '</table><p class="hint">Revisit = fewer than 60% got it right. Recap that concept in the next few lessons.</p>' : '';
+    $('res').innerHTML = RES.count ? '<table><tr><th class="n">Q</th><th>Question</th><th class="p">Correct</th><th class="p"></th></tr>' + RES.questions.map(q => `<tr><td class="n">${q.n + 1}</td><td>${esc(q.q)}</td><td class="p">${q.pct}%</td><td class="p ${q.pct < 60 ? 'rev' : 'ret'}">${q.pct < 60 ? 'Revisit' : 'Retained'}</td></tr>`).join('') + '</table><p class="hint">Revisit = fewer than 60% got it right. Recap that concept in the next few lessons.</p>'
+      + '<h3 style="margin:16px 0 6px">Student scores</h3><table><tr><th class="n">#</th><th>Student</th><th>Class</th><th>Section</th><th class="p">Score</th><th class="p">%</th><th>Submitted</th></tr>'
+      + RES.attempts.map((a, i) => `<tr><td class="n">${i + 1}</td><td>${esc(a.student)}</td><td>${esc(a.cls)}</td><td>${esc(a.section)}</td><td class="p">${num(a.score)} / ${a.total}</td><td class="p">${pct(a)}%</td><td>${when(a.time)}</td></tr>`).join('') + '</table>' : '';
   } catch (e) { $('rsum').textContent = e.message || 'Could not load results.'; }
 }
+const num = v => Math.round(v * 100) / 100, pct = a => a.total ? Math.round(100 * a.score / a.total) : 0;
+const when = t => { const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)/.exec(t || ''); return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}` : String(t || ''); };
 $('csv').onclick = () => { if (!RES || !RES.count) return alert('No results yet.');
-  const n = RES.questions.length, rows = [['Time', 'Student', 'Class', 'Section', 'Score', 'Out of', ...RES.questions.map(q => 'Q' + (q.n + 1))]];
-  RES.attempts.forEach(a => rows.push([a.time, a.student, a.cls, a.section, a.score, a.total, ...a.marks.slice(0, n)]));
-  rows.push([]); rows.push(['', '% correct', '', '', '', '', ...RES.questions.map(q => q.pct + '%')]);
+  const n = RES.questions.length, rows = [['S. No.', 'Student', 'Class', 'Section', 'Score', 'Out of', '%', 'Submitted', ...RES.questions.map(q => 'Q' + (q.n + 1) + ' marks')]];
+  RES.attempts.forEach((a, i) => rows.push([i + 1, a.student, a.cls, a.section, num(a.score), a.total, pct(a), when(a.time), ...a.marks.slice(0, n).map(num)]));
+  rows.push([]); rows.push(['', 'Class average', '', '', '', '', RES.average, '', ...RES.questions.map(q => q.pct + '%')]);
+  rows.push(['', '', '', '', '', '', '', '', ...RES.questions.map(q => q.pct < 60 ? 'Revisit' : 'Retained')]);
   const csv = '\ufeff' + rows.map(r => r.map(v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"').join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = ($('title').value || 'worksheet') + ' results.csv'; a.click(); };
 

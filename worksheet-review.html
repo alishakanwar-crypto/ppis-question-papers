@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Worksheet Review — PP International School</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--ink:#16233A;--soft:#4A5871;--paper:#F6F7FA;--rule:#D9DFE9;--red:#C8202E;--good:#1E7A4B}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",Roboto,Arial,sans-serif;background:var(--paper);color:var(--ink);padding:18px}
+.wrap{max-width:1150px;margin:0 auto}
+.top{display:flex;align-items:center;gap:14px}.top img{height:38px}
+h1{font-family:Georgia,serif;font-size:26px;font-weight:400;margin:0}
+.sub{color:var(--soft);font-size:14px;margin:4px 0 14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+select,input{font:inherit;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;background:#fff}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:#F0F2F6}
+td.c{text-align:center;white-space:nowrap}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:4px;padding:5px 10px;border:1px solid var(--rule);background:#fff;color:var(--soft)}
+button.ok{background:var(--good);color:#fff;border-color:var(--good)}button.no{background:var(--red);color:#fff;border-color:var(--red)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.submitted{background:#EEF4FF;color:#1D3A8A}.approved{background:#EAF6EF;color:var(--good)}.changes{background:#FEF3F2;color:#B42318}
+.err{color:#B42318}.hint{color:var(--soft);font-size:13px}
+a{color:#1D3A8A}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><img src="ppis-logo.png" alt="PPIS"><h1>Live Worksheet Review</h1></div>
+<p class="sub">Retain Bridge · Open each worksheet, try it as a student, then approve it or send it back with a comment. Students can open a worksheet only after it is approved.</p>
+<div class="bar"><label>Show <select id="f"><option value="">All</option><option value="submitted" selected>Waiting for review</option><option value="changes">Changes needed</option><option value="approved">Approved</option></select></label>
+<input id="q" placeholder="Search teacher, grade, subject"><button id="r">Refresh</button><span id="n" class="hint"></span></div>
+<div id="list" class="hint">Loading…</div>
+</div>
+<script>
+const P = new URLSearchParams(location.search);
+const API = (P.get('api') || 'https://ppis-whatsapp-bot.fly.dev').replace(/\/$/, ''), KEY = P.get('key') || '';
+const api = P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : '';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const L = {submitted: 'Waiting for review', approved: 'Approved', changes: 'Changes needed'};
+let ALL = [];
+async function load() {
+  try { const r = await fetch(API + '/api/lw/review?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error); ALL = d.sheets; show(); }
+  catch (e) { document.getElementById('list').innerHTML = '<p class="err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached.' : e.message || 'Could not load.') + '</p>'; }
+}
+function show() {
+  const f = document.getElementById('f').value, q = document.getElementById('q').value.toLowerCase();
+  const rows = ALL.filter(s => (!f || s.status === f) && (!q || [s.teacher, s.grade, s.subject, s.title, s.topic].join(' ').toLowerCase().includes(q)));
+  document.getElementById('n').textContent = `${rows.length} of ${ALL.length}`;
+  document.getElementById('list').innerHTML = rows.length ? '<table><tr><th style="width:34%">Worksheet</th><th>Teacher</th><th>Grade / Subject</th><th>Concept → Chapter</th><th class="c">Qs</th><th class="c">Attempts</th><th class="c">Status</th><th style="width:210px">Action</th></tr>'
+    + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>
+      <a target="_blank" href="worksheet.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Try as student</a> ·
+      <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
+      <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>
+      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td>
+      <td><button class="ok" data-id="${s.id}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-s="changes">Send back</button></td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
+}
+document.getElementById('list').addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; return; }
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  let comment = '';
+  if (b.dataset.s === 'changes') { comment = prompt('What should the teacher change?'); if (comment === null) return; }
+  b.disabled = true;
+  const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(b.dataset.id) + '/review', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: KEY, status: b.dataset.s, comment})});
+  if (!r.ok) alert((await r.json()).error || 'Could not save.'); load();
+});
+['f', 'q'].forEach(id => document.getElementById(id).oninput = show);
+document.getElementById('r').onclick = load;
+load();
+</script>
+</body>
+</html>

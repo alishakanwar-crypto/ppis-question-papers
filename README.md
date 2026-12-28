@@ -38,3 +38,23 @@ punctuation, capital-letter, grammar and word-use errors, and returns them with 
 The page draws each error in red on the photo with the correction, lists them with a short reason,
 lets the teacher remove any mark with ✕, and saves the marked page as a JPG or all pages as a PDF.
 Photos are not stored. Add `?api=http://127.0.0.1:8077` to test against a local server.
+
+## Live Worksheets (Retain Bridge)
+
+Interactive worksheets that mark themselves, made from a teacher's Word file.
+
+- `worksheet-maker.html` — the teacher uploads a .docx (with its answer key) or pastes the text.
+  The page reads it in the browser (text, tables, pictures) and the school server
+  (`POST /api/lw/convert` on `ppis-whatsapp-bot`) asks ChatGPT to turn it into multiple-choice,
+  true/false, fill-in-the-blank, match-the-following and one-word questions. The teacher checks and
+  edits them (answers ChatGPT had to work out are shown in yellow), saves, and gets a private edit
+  link plus the student link. Results per question, with "Revisit" below 60%, show in the same
+  page and download as a CSV for Excel/Sheets.
+- `worksheet-review.html?key=REVIEW_KEY` — the reviewer lists every worksheet, tries it as a
+  student and approves it or sends it back with a comment. Students can open a worksheet only after
+  it is approved; any teacher edit sends it back for review. `REVIEW_KEY` is the Fly secret
+  `LW_REVIEW_KEY`.
+- `worksheet.html?id=…` — the student page (phone or computer). Answers are marked on the server,
+  so the answer key never reaches the student's browser.
+
+Add `&api=http://127.0.0.1:8000` to any of them to test against a local server.

@@ -80,10 +80,13 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
 
 <section class="card">
   <h2>2. Upload the worksheet</h2>
-  <p class="hint">Upload the Word file (.docx) with the answer key at the end, or paste the text below. Questions with long written answers can't be marked automatically and will be left out.</p>
-  <div class="bar"><input type="file" id="file" accept=".docx" style="width:auto"></div>
+  <p class="hint">Upload a Word file, PDF or photo of the worksheet (with the answer key if you have it), paste a worksheet link, or paste the text below. Questions with long written answers can't be marked automatically and will be left out.</p>
+  <div class="bar"><input type="file" id="file" accept=".docx,.pdf,.png,.jpg,.jpeg,.webp" style="width:auto"></div>
+  <div class="bar"><input id="url" type="url" placeholder="…or paste a link, e.g. https://www.liveworksheets.com/worksheet/…" style="flex:1"></div>
+  <p class="hint">Links work for liveworksheets.com, public Google Forms and ordinary web pages. Wayground/Quizizz and Kahoot need a login: download the PDF or take a screenshot and upload that instead.</p>
   <textarea id="text" placeholder="…or paste the worksheet and answer key here" style="min-height:120px;margin-top:10px"></textarea>
-  <div class="bar"><button class="btn-red" id="convert">Make it interactive</button><span class="hint">Takes about 30 seconds.</span></div>
+  <label class="hint" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="remake" style="width:auto"> <span><b>Remake as different questions</b>: keep the same concepts but write new questions in other styles (sort, match, word box, crossword…). Check every answer.</span></label>
+  <div class="bar"><button class="btn-red" id="convert">Make it interactive</button><span class="hint">Takes about 30 seconds, a minute for links, PDFs and photos.</span></div>
   <div id="cstatus" class="status"></div>
 </section>
 
@@ -122,7 +125,7 @@ const META = ['title','teacher','grade','subject','topic','concept','chapter','i
 function syncSubject() { const v = $('subject').value, sel = $('subjsel'); sel.value = v; if (sel.value !== v || (!v && sel.value)) sel.value = v ? 'other' : ''; $('subject').classList.toggle('hide', sel.value !== 'other'); }
 $('subjsel').onchange = () => { const o = $('subjsel').value === 'other'; $('subject').classList.toggle('hide', !o); $('subject').value = o ? '' : $('subjsel').value; if (o) $('subject').focus(); };
 const TYPES = {mcq:'Multiple choice', tf:'True / False', fill:'Fill in the blanks', match:'Match the following', short:'One-word answer', multi:'Tick all correct', order:'Put in order', bank:'Blanks with word box', sort:'Sort into groups', label:'Label the picture', cross:'Crossword'};
-let QS = [], IMGS = [], ID = P.get('id') || '', KEY = P.get('key') || '', STATUS = '', RES = null;
+let SRC = null, QS = [], IMGS = [], ID = P.get('id') || '', KEY = P.get('key') || '', STATUS = '', RES = null;
 ['Nursery','Prep',...Array.from({length:12},(_, i) => 'Grade ' + (i + 1))].forEach(g => $('grade').add(new Option(g, g)));
 
 // ---------------- Word reading: text in reading order, tables as "a | b" rows, pictures as [IMAGE n]
@@ -161,7 +164,13 @@ function shrink(blob, max = 800) {
     c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
     res(c.toDataURL('image/jpeg', .82)); URL.revokeObjectURL(im.src); }; im.onerror = () => res(null); im.src = URL.createObjectURL(blob); });
 }
-$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const s = $('cstatus');
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const s = $('cstatus'); SRC = null;
+  if (!/\.docx$/i.test(f.name)) {
+    if (f.size > 10e6) { s.className = 'status err'; s.textContent = 'That file is over 10 MB. Use a smaller PDF or photo.'; return; }
+    const data = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+    SRC = {name: f.name, data}; $('url').value = '';
+    if (!$('title').value) $('title').value = f.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ');
+    s.className = 'status'; s.textContent = `${/\.pdf$/i.test(f.name) ? 'PDF' : 'Photo'} ready. Paste the answer key below if you have it, then click "Make it interactive".`; return; }
   try { s.className = 'status'; s.textContent = 'Reading the Word file…'; const d = await readDocx(f); IMGS = d.imgs; $('text').value = d.text;
     if (!$('title').value) $('title').value = f.name.replace(/\.docx$/i, '').replace(/[_-]+/g, ' ');
     s.textContent = `Read ${d.text.split('\n').length} lines${d.imgs.length ? ' and ' + d.imgs.length + ' picture(s)' : ''}. Click "Make it interactive".`; }
@@ -169,14 +178,16 @@ $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; c
 
 // ---------------- conversion
 $('convert').onclick = async () => {
-  const s = $('cstatus'), b = $('convert'), text = $('text').value.trim();
-  if (text.length < 20) { s.className = 'status err'; s.textContent = 'Upload a Word file or paste the worksheet first.'; return; }
+  const s = $('cstatus'), b = $('convert'), text = $('text').value.trim(), url = $('url').value.trim(), remake = $('remake').checked;
+  if (url && !/^https?:\/\/\S+\.\S+/i.test(url)) { s.className = 'status err'; s.textContent = 'Paste the full link, starting with https://'; return; }
+  if (text.length < 20 && !url && !SRC) { s.className = 'status err'; s.textContent = 'Upload a worksheet, paste a link or paste the text first.'; return; }
   if (QS.length && !confirm('This will replace the questions below. Continue?')) return;
-  b.disabled = true; s.className = 'status'; s.textContent = 'Making the questions interactive…';
+  b.disabled = true; s.className = 'status'; s.textContent = (url ? 'Reading the link and m' : 'M') + (remake ? 'aking new questions…' : 'aking the questions interactive…');
   try {
     const r = await fetch(API + '/api/lw/convert', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text, grade: $('grade').value, subject: $('subject').value, topic: $('topic').value})});
+      body: JSON.stringify({text, url: url || undefined, file: url ? undefined : SRC || undefined, remake, grade: $('grade').value, subject: $('subject').value, topic: $('topic').value})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Conversion failed.');
+    if (url || SRC) IMGS = d.images || [];
     QS = d.questions.map(fromAI); if (!$('title').value && d.title) $('title').value = d.title;
     render(); const ai = QS.filter(q => q.ai).length;
     s.className = 'status ok'; s.innerHTML = `${QS.length} questions ready.${ai ? ` <b>${ai} answer(s) were filled in for you (yellow): please check them.</b>` : ''}` + (d.notes.length ? '<br>' + d.notes.map(esc).join('<br>') : '');

@@ -49,6 +49,11 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .pill.submitted{background:#EEF4FF;color:#1D3A8A}.pill.approved{background:var(--goodwash);color:var(--good)}.pill.changes{background:#FEF3F2;color:#B42318}
 .hide{display:none!important}
+.cks{display:grid;gap:4px}.cks label{display:flex;gap:6px;align-items:center;font-weight:400;color:var(--ink);font-size:14px}.cks input{width:auto}
+.lab{position:relative;display:inline-block;max-width:100%;margin-top:8px;cursor:crosshair}
+.q .lab img{max-height:none;max-width:100%;margin:0}
+.lab i{position:absolute;transform:translate(-50%,-50%);background:var(--red);color:#fff;border-radius:50%;width:24px;height:24px;font:700 13px/24px sans-serif;text-align:center;font-style:normal;pointer-events:none}
+.labrow{display:grid;grid-template-columns:40px 1fr auto;gap:8px;align-items:center;margin-top:6px}
 </style>
 </head>
 <body>
@@ -68,7 +73,8 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
     <div class="w2"><label for="topic">Topic</label><input id="topic"></div>
     <div class="w2"><label for="concept">Previous-class concept(s)</label><input id="concept" placeholder="e.g. Equivalent fractions, LCM (Grade 5)"></div>
     <div class="w2"><label for="chapter">New-class chapter it leads into</label><input id="chapter" placeholder="e.g. Ch 7 Fractions (Grade 6)"></div>
-    <div class="w4"><label for="instructions">Instructions for students</label><input id="instructions" value="Read each question carefully and answer all the questions."></div>
+    <div class="w2"><label for="instructions">Instructions for students</label><input id="instructions" value="Read each question carefully and answer all the questions."></div>
+    <div class="w2"><label for="feedback">Feedback for students</label><select id="feedback"><option value="each">Instant: check each answer, one more try if wrong</option><option value="end">Only at the end, after finishing</option></select></div>
   </div>
 </section>
 
@@ -87,7 +93,9 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
   <div id="qs"></div>
   <div class="bar"><span class="hint">Add:</span>
     <button class="ghost" data-add="mcq">Multiple choice</button><button class="ghost" data-add="tf">True / False</button>
-    <button class="ghost" data-add="fill">Fill in the blanks</button><button class="ghost" data-add="match">Match the following</button><button class="ghost" data-add="short">One-word answer</button></div>
+    <button class="ghost" data-add="fill">Fill in the blanks</button><button class="ghost" data-add="match">Match the following</button><button class="ghost" data-add="short">One-word answer</button>
+    <button class="ghost" data-add="multi">Tick all correct</button><button class="ghost" data-add="order">Put in order</button><button class="ghost" data-add="bank">Blanks with word box</button>
+    <button class="ghost" data-add="sort">Sort into groups</button><button class="ghost" data-add="label">Label the picture</button><button class="ghost" data-add="cross">Crossword</button></div>
 </section>
 
 <section class="card">
@@ -110,10 +118,10 @@ const API = (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(P.get('api') |
 const BASE = location.href.replace(/[^/]*$/, '');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const META = ['title','teacher','grade','subject','topic','concept','chapter','instructions'];
+const META = ['title','teacher','grade','subject','topic','concept','chapter','instructions','feedback'];
 function syncSubject() { const v = $('subject').value, sel = $('subjsel'); sel.value = v; if (sel.value !== v || (!v && sel.value)) sel.value = v ? 'other' : ''; $('subject').classList.toggle('hide', sel.value !== 'other'); }
 $('subjsel').onchange = () => { const o = $('subjsel').value === 'other'; $('subject').classList.toggle('hide', !o); $('subject').value = o ? '' : $('subjsel').value; if (o) $('subject').focus(); };
-const TYPES = {mcq:'Multiple choice', tf:'True / False', fill:'Fill in the blanks', match:'Match the following', short:'One-word answer'};
+const TYPES = {mcq:'Multiple choice', tf:'True / False', fill:'Fill in the blanks', match:'Match the following', short:'One-word answer', multi:'Tick all correct', order:'Put in order', bank:'Blanks with word box', sort:'Sort into groups', label:'Label the picture', cross:'Crossword'};
 let QS = [], IMGS = [], ID = P.get('id') || '', KEY = P.get('key') || '', STATUS = '', RES = null;
 ['Nursery','Prep',...Array.from({length:12},(_, i) => 'Grade ' + (i + 1))].forEach(g => $('grade').add(new Option(g, g)));
 
@@ -184,6 +192,13 @@ function fromAI(q) {
   if (q.type === 'fill') e.answer = (q.answer || []).map(alts);
   if (q.type === 'match') e.pairs = (q.pairs || []).map(p => p[0] + ' = ' + p[1]).join('\n');
   if (q.type === 'short') e.answer = alts(q.answer);
+  if (q.type === 'multi') { e.options = (q.options || []).join('\n'); e.answer = (Array.isArray(q.answer) ? q.answer : []).map(Number); }
+  if (q.type === 'order') e.items = (q.items || []).join('\n');
+  if (q.type === 'bank') { e.answer = (q.answer || []).map(alts); e.extra = (q.extra || []).join(', '); }
+  if (q.type === 'sort') e.groups = (q.groups || []).map(g => g.name + ': ' + (g.items || []).join(', ')).join('\n');
+  if (q.type === 'label') e.labels = (q.labels || []).map(l => ({x: l.x, y: l.y, answer: alts(l.answer)}));
+  if (q.type === 'cross') e.words = (q.words || []).map(w => w.word + ' = ' + w.clue).join('\n');
+  e.why = q.why || '';
   return e;
 }
 function toSheet() {
@@ -194,6 +209,14 @@ function toSheet() {
     if (q.type === 'fill') o.answer = blanks(q.q).map((_, i) => String(q.answer[i] || '').split(SEP).map(x => x.trim()).filter(Boolean));
     if (q.type === 'match') o.pairs = q.pairs.split('\n').map(l => { const k = l.indexOf('='); return k < 0 ? [l.trim()] : [l.slice(0, k).trim(), l.slice(k + 1).trim()]; }).filter(p => p.length >= 2 && p[0] && p[1]);
     if (q.type === 'short') o.answer = q.answer.split(SEP).map(x => x.trim()).filter(Boolean);
+    const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+    if (q.type === 'multi') { o.options = lines(q.options); o.answer = q.answer.filter(k => k < o.options.length); }
+    if (q.type === 'order') o.items = lines(q.items);
+    if (q.type === 'bank') { o.answer = blanks(q.q).map((_, i) => String(q.answer[i] || '').split(SEP).map(x => x.trim()).filter(Boolean)); o.extra = String(q.extra || '').split(',').map(x => x.trim()).filter(Boolean); }
+    if (q.type === 'sort') o.groups = lines(q.groups).map(l => { const k = l.indexOf(':'); return {name: (k < 0 ? l : l.slice(0, k)).trim(), items: k < 0 ? [] : l.slice(k + 1).split(',').map(x => x.trim()).filter(Boolean)}; });
+    if (q.type === 'label') o.labels = q.labels.map(l => ({x: l.x, y: l.y, answer: String(l.answer || '').split(SEP).map(x => x.trim()).filter(Boolean)}));
+    if (q.type === 'cross') o.words = lines(q.words).map(l => { const k = l.indexOf('='); return {word: (k < 0 ? l : l.slice(0, k)).trim(), clue: k < 0 ? '' : l.slice(k + 1).trim()}; });
+    if (q.why && q.why.trim()) o.why = q.why.trim();
     return o; });
   return sheet;
 }
@@ -204,20 +227,34 @@ function render() {
   $('qs').innerHTML = QS.map((q, i) => {
     let h = `<div class="q ${q.ai ? 'ai' : ''} ${q.flags && q.flags.length ? 'bad' : ''}" data-i="${i}"><div class="qh"><b>${i + 1}.</b><select data-k="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === q.type ? 'selected' : ''}>${v}</option>`).join('')}</select>
       ${q.ai ? '<span class="flag">Check this answer</span>' : ''}<span class="sp"></span><button class="ghost" data-act="up">↑</button><button class="ghost" data-act="down">↓</button><button class="ghost" data-act="img">${q.img ? 'Change picture' : 'Add picture'}</button><button class="ghost" data-act="del">Delete</button></div>
-      <label>${q.type === 'fill' ? 'Sentence (use ___ for each blank)' : q.type === 'tf' ? 'Statement' : q.type === 'match' ? 'Instruction' : 'Question'}</label><textarea data-k="q" rows="2">${esc(q.q)}</textarea>`
-      + (q.img ? `<img src="${q.img}" alt=""><button class="ghost" data-act="noimg" style="padding:4px 8px;font-size:12px">Remove picture</button>` : '');
+      <label>${q.type === 'fill' || q.type === 'bank' ? 'Sentence (use ___ for each blank)' : q.type === 'tf' ? 'Statement' : ['match', 'order', 'sort', 'label', 'cross'].includes(q.type) ? 'Instruction' : 'Question'}</label><textarea data-k="q" rows="2">${esc(q.q)}</textarea>`
+      + (q.img && q.type !== 'label' ? `<img src="${q.img}" alt=""><button class="ghost" data-act="noimg" style="padding:4px 8px;font-size:12px">Remove picture</button>` : '');
     if (q.type === 'mcq') { const o = q.options.split('\n').filter(x => x.trim());
       h += `<div class="two"><div><label>Options (one per line)</label><textarea data-k="options" rows="4">${esc(q.options)}</textarea></div><div><label>Correct option</label><select data-k="answer">${o.map((x, k) => `<option value="${k}" ${k == q.answer ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>`; }
     if (q.type === 'tf') h += `<div class="two"><div><label>Correct answer</label><select data-k="answer"><option value="1" ${q.answer ? 'selected' : ''}>True</option><option value="0" ${q.answer ? '' : 'selected'}>False</option></select></div></div>`;
     if (q.type === 'fill') h += '<div class="two">' + blanks(q.q).map((_, k) => `<div><label>Blank ${k + 1} answer</label><input data-k="blank" data-b="${k}" value="${esc((q.answer || [])[k] || '')}"></div>`).join('') + '</div>';
     if (q.type === 'match') h += `<label style="margin-top:8px">Pairs, one per line: left = right (the right side is shuffled for students)</label><textarea data-k="pairs" rows="4">${esc(q.pairs)}</textarea>`;
     if (q.type === 'short') h += `<div class="two"><div><label>Correct answer(s)</label><input data-k="answer" value="${esc(q.answer)}"></div></div>`;
+    if (q.type === 'multi') { const o = q.options.split('\n').filter(x => x.trim());
+      h += `<div class="two"><div><label>Options (one per line)</label><textarea data-k="options" rows="4">${esc(q.options)}</textarea></div><div><label>Tick every correct option</label><div class="cks">${o.map((x, k) => `<label><input type="checkbox" data-k="mans" data-v="${k}" ${q.answer.includes(k) ? 'checked' : ''}>${esc(x)}</label>`).join('') || '<span class="hint">Type the options first.</span>'}</div></div></div>`; }
+    if (q.type === 'order') h += `<label style="margin-top:8px">Items in the CORRECT order, one per line (students get them mixed up)</label><textarea data-k="items" rows="4">${esc(q.items)}</textarea>`;
+    if (q.type === 'bank') h += '<div class="two">' + blanks(q.q).map((_, k) => `<div><label>Blank ${k + 1} word</label><input data-k="blank" data-b="${k}" value="${esc((q.answer || [])[k] || '')}"></div>`).join('') + `</div><label style="margin-top:8px">Extra words for the box that fit no blank (optional, separated by commas)</label><input data-k="extra" value="${esc(q.extra)}">`;
+    if (q.type === 'sort') h += `<label style="margin-top:8px">One group per line: group name, a colon, then its items separated by commas. e.g. <i>Solid: dice, spoon</i></label><textarea data-k="groups" rows="4">${esc(q.groups)}</textarea>`;
+    if (q.type === 'label') h += !q.img ? '<p class="hint">Click "Add picture" above to upload the diagram, then click on it where each label goes.</p>'
+      : `<p class="hint" style="margin:8px 0 0">Click on the picture where each label should go, then type its answer below. <button class="ghost" data-act="noimg" style="padding:4px 8px;font-size:12px">Remove picture</button></p><div class="lab"><img src="${q.img}" alt="">${q.labels.map((l, k) => `<i style="left:${l.x}%;top:${l.y}%">${k + 1}</i>`).join('')}</div>`
+        + q.labels.map((l, k) => `<div class="labrow"><b>${k + 1}.</b><input data-k="lab" data-b="${k}" value="${esc(l.answer)}" placeholder="Label ${k + 1} answer"><button class="ghost" data-act="dellab" data-b="${k}">Remove</button></div>`).join('');
+    if (q.type === 'cross') h += `<label style="margin-top:8px">One word per line: word, =, then its clue. e.g. <i>Mercury = Planet closest to the Sun</i>. The grid is made for you.</label><textarea data-k="words" rows="5">${esc(q.words)}</textarea>`;
+    h += `<label style="margin-top:8px">Explanation students see after answering (optional)</label><input data-k="why" value="${esc(q.why)}" placeholder="e.g. Solids keep their shape.">`;
     if (q.flags && q.flags.length) h += `<div class="chk"><b>Self-check found a possible problem</b>${q.flags.map(esc).join('<br>')}</div>`;
     return h + '</div>'; }).join('') || '<p class="hint">No questions yet.</p>';
 }
-function blank(type) { return {type, q: '', section: '', ai: false, img: '', options: '', answer: type === 'fill' ? [] : type === 'tf' ? true : type === 'mcq' ? 0 : '', pairs: ''}; }
+function blank(type) { return {type, q: '', section: '', ai: false, img: '', options: '', answer: ['fill', 'bank', 'multi'].includes(type) ? [] : type === 'tf' ? true : type === 'mcq' ? 0 : '', pairs: '', items: '', extra: '', groups: '', labels: [], words: '', why: ''}; }
 document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { QS.push(blank(b.dataset.add)); render(); });
 $('qs').addEventListener('input', e => { const c = e.target.closest('.q'); if (!c) return; const q = QS[+c.dataset.i], k = e.target.dataset.k; q.ai = q.ai && k !== 'answer' && k !== 'blank' ? q.ai : false;
+  if (k === 'mans') return;
+  if (k === 'options' && q.type === 'multi') { const was = q.options.split('\n').filter(x => x.trim()), now = e.target.value.split('\n').filter(x => x.trim()); q.answer = q.answer.map(i => now.indexOf(was[i])).filter(i => i >= 0); }
+  if (['items', 'extra', 'groups', 'words', 'why'].includes(k)) q[k] = e.target.value;
+  if (k === 'lab') q.labels[+e.target.dataset.b].answer = e.target.value;
   if (k === 'options' && q.type === 'mcq') { const was = q.options.split('\n').filter(x => x.trim())[q.answer], now = e.target.value.split('\n').filter(x => x.trim()); if (now.indexOf(was) >= 0) q.answer = now.indexOf(was); }
   if (k === 'q' || k === 'options' || k === 'pairs') q[k] = e.target.value;
   if (k === 'answer') q.answer = q.type === 'tf' ? e.target.value === '1' : q.type === 'mcq' ? +e.target.value : e.target.value;
@@ -225,9 +262,15 @@ $('qs').addEventListener('input', e => { const c = e.target.closest('.q'); if (!
   if (k === 'answer' || k === 'blank') { c.classList.remove('ai'); const f = c.querySelector('.flag'); if (f) f.remove(); }
   if (q.flags && q.flags.length) { q.flags = []; c.classList.remove('bad'); const x = c.querySelector('.chk'); if (x) x.remove(); } });
 $('qs').addEventListener('change', e => { const c = e.target.closest('.q'); if (!c) return; const q = QS[+c.dataset.i], k = e.target.dataset.k;
-  if (k === 'type') { QS[+c.dataset.i] = {...blank(e.target.value), q: q.q, img: q.img, section: q.section}; render(); }
-  if (k === 'options' || (k === 'q' && q.type === 'fill')) render(); });
-$('qs').addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (!b) return; const i = +b.closest('.q').dataset.i, a = b.dataset.act;
+  if (k === 'type') { QS[+c.dataset.i] = {...blank(e.target.value), q: q.q, img: q.img, section: q.section, why: q.why || ''}; render(); }
+  if (k === 'mans') { q.answer = [...c.querySelectorAll('[data-k="mans"]:checked')].map(x => +x.dataset.v); if (q.flags && q.flags.length) { q.flags = []; render(); } }
+  if (k === 'options' || (k === 'q' && (q.type === 'fill' || q.type === 'bank'))) render(); });
+$('qs').addEventListener('click', e => { const im = e.target.closest('.lab img');
+  if (im) { const qi = im.closest('.q').dataset.i, q = QS[+qi], r = im.getBoundingClientRect();
+    q.labels.push({x: Math.round(1000 * (e.clientX - r.left) / r.width) / 10, y: Math.round(1000 * (e.clientY - r.top) / r.height) / 10, answer: ''}); render();
+    const ins = document.querySelectorAll(`.q[data-i="${qi}"] input[data-k="lab"]`); if (ins.length) ins[ins.length - 1].focus(); return; }
+  const b = e.target.closest('button[data-act]'); if (!b) return; const i = +b.closest('.q').dataset.i, a = b.dataset.act;
+  if (a === 'dellab') QS[i].labels.splice(+b.dataset.b, 1);
   if (a === 'del' && confirm('Delete question ' + (i + 1) + '?')) QS.splice(i, 1);
   if (a === 'up' && i > 0) [QS[i - 1], QS[i]] = [QS[i], QS[i - 1]];
   if (a === 'down' && i < QS.length - 1) [QS[i + 1], QS[i]] = [QS[i], QS[i + 1]];
@@ -242,7 +285,9 @@ function showMine() { const m = mine(); $('mine').innerHTML = m.length ? '<table
 function applyCheck(chk) { QS.forEach(q => q.flags = []); ((chk && chk.flags) || []).forEach(f => { const q = QS[f.n - 1]; if (q) q.flags.push(f.issue); }); render(); }
 $('save').onclick = async () => {
   const s = $('sstatus'), sheet = toSheet();
-  const bad = sheet.questions.findIndex(q => !q.q || (q.type === 'mcq' && q.options.length < 2) || (q.type === 'fill' && q.answer.some(a => !a.length)) || (q.type === 'match' && q.pairs.length < 2) || (q.type === 'short' && !q.answer.length));
+  const bad = sheet.questions.findIndex(q => !q.q || (q.type === 'mcq' && q.options.length < 2) || ((q.type === 'fill' || q.type === 'bank') && q.answer.some(a => !a.length)) || (q.type === 'match' && q.pairs.length < 2) || (q.type === 'short' && !q.answer.length)
+    || (q.type === 'multi' && (q.options.length < 2 || !q.answer.length)) || (q.type === 'order' && q.items.length < 2) || (q.type === 'sort' && (q.groups.length < 2 || q.groups.some(g => !g.name)))
+    || (q.type === 'label' && (!q.img || !q.labels.length || q.labels.some(l => !l.answer.length))) || (q.type === 'cross' && (q.words.length < 2 || q.words.some(w => !w.clue || !/^[a-z][a-z \-]*[a-z]$/i.test(w.word)))));
   if (!sheet.title || !sheet.grade || !sheet.subject) { s.className = 'status err'; s.textContent = 'Fill in the title, grade and subject at the top first.'; return; }
   if (!sheet.questions.length) { s.className = 'status err'; s.textContent = 'There are no questions yet.'; return; }
   if (bad >= 0) { s.className = 'status err'; s.textContent = `Question ${bad + 1} is missing its text or answer.`; return; }
@@ -289,7 +334,7 @@ $('csv').onclick = () => { if (!RES || !RES.count) return alert('No results yet.
 // ---------------- open an existing worksheet
 (async () => { showMine(); if (!ID || !KEY) return;
   try { const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + '?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error);
-    META.forEach(k => $(k).value = d.sheet[k] || ''); QS = d.sheet.questions.map(q => ({...fromAI({...q, img: 0}), img: q.img || ''})); STATUS = d.status; COMMENT = d.status === 'changes' ? d.comment : ''; syncSubject(); applyCheck(d.sheet.check);
+    META.forEach(k => $(k).value = d.sheet[k] || ''); if (!$('feedback').value) $('feedback').value = 'each'; QS = d.sheet.questions.map(q => ({...fromAI({...q, img: 0}), img: q.img || ''})); STATUS = d.status; COMMENT = d.status === 'changes' ? d.comment : ''; syncSubject(); applyCheck(d.sheet.check);
     render(); showLinks(); loadResults();
   } catch (e) { $('sstatus').className = 'status err'; $('sstatus').textContent = e.message || 'This worksheet could not be opened.'; } })();
 render();

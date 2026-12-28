@@ -47,6 +47,41 @@ button.main:disabled{opacity:.6}
 .err{color:var(--bad)}
 .banner{background:#eef4ff;border:1px solid #c7d7fe;color:#1d3a8a;border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
 .hide{display:none!important}
+.qtop{display:flex;gap:8px;align-items:flex-start}.qtop>div{flex:1}
+.say{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;width:38px;height:38px;font-size:18px;cursor:pointer;line-height:1}
+.say.on{background:#fff5f6;border-color:var(--red)}
+.opt.sq .dot{border-radius:5px}.opt.sq.on .dot{background:var(--red);box-shadow:inset 0 0 0 3px #fff}
+.bank{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding:10px;border:2px dashed var(--line);border-radius:12px;min-height:52px}
+.chip{display:inline-block;background:#fff;border:2px solid #98a2b3;border-radius:999px;padding:5px 12px;font-size:15px;cursor:pointer;user-select:none;touch-action:manipulation}
+.chip.sel{border-color:var(--red);background:#fff5f6;box-shadow:0 0 0 3px #fecdd3}
+.slot{display:inline-flex;align-items:center;justify-content:center;min-width:6.5em;min-height:34px;padding:2px 4px;margin:2px;border-bottom:2px solid #98a2b3;background:#fafafa;border-radius:6px;vertical-align:middle;cursor:pointer}
+.slot.want,.grp.want{outline:2px dashed var(--red);outline-offset:2px}
+.slot .chip{margin:0}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px}
+.grp{border:2px solid var(--line);border-radius:12px;padding:8px;min-height:90px;cursor:pointer;background:#fcfcfd}
+.grp h4{margin:0 0 6px;font-size:15px;color:var(--red);text-align:center}
+.grp .chip{margin:3px}
+.lab{position:relative;margin-top:10px;display:inline-block;max-width:100%}
+.q .lab img{display:block;max-width:100%;max-height:none;margin:0}
+.lab .slot{position:absolute;transform:translate(-50%,-50%);background:#ffffffee;border:2px solid var(--red);border-radius:8px;min-width:5.5em;font-size:14px;margin:0}
+.lab .slot::before{content:attr(data-num);position:absolute;left:-10px;top:-10px;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center}
+.ord{display:grid;gap:6px;margin-top:10px}
+.it{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}
+.it span{flex:1}.it b{color:var(--mute);width:1.5em}
+.it button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;width:38px;height:34px;cursor:pointer}
+.cwrap{overflow-x:auto;margin-top:10px}
+table.cw{border-collapse:collapse;margin:0 auto}
+table.cw td{width:34px;height:34px;min-width:34px;padding:0;position:relative}
+table.cw td.x{border:1.5px solid #344054;background:#fff}
+table.cw td small{position:absolute;left:2px;top:0;font-size:10px;color:var(--mute);pointer-events:none}
+table.cw input{width:100%;height:100%;border:0;text-align:center;font:inherit;font-weight:700;text-transform:uppercase;background:transparent;padding:0;border-radius:0}
+table.cw input:focus{background:#fff5f6;outline:none}
+.clues{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:15px;margin-top:10px}
+.clues h4{margin:0 0 4px}.clues p{margin:0 0 4px}
+@media(max-width:560px){.clues{grid-template-columns:1fr}}
+.chkb{font:inherit;font-weight:700;margin-top:12px;border:2px solid var(--red);background:#fff;color:var(--red);border-radius:10px;padding:8px 18px;cursor:pointer}
+.why{margin-top:6px;font-weight:400;color:var(--ink)}
+.locked .chip,.locked .slot,.locked .grp,.locked .opt{cursor:default}
 </style>
 </head>
 <body>
@@ -58,18 +93,25 @@ const API = (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(P.get('api') |
 const ID = P.get('id') || '', KEY = P.get('key') || '';
 const app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let SHEET = null, ANS = {}, DONE = false;
+let SHEET = null, ANS = {}, TRIES = {}, DONE = false, SEL = null;
+const SECOND = new Set();
 
-function shuffle(a, seed) { a = a.slice(); let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0;
-  for (let i = a.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) >>> 0; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function shuffle(a, seed) { const o = a; a = a.slice(); let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0;
+  for (let i = a.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) >>> 0; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  if (a.length > 1 && a.every((x, i) => x === o[i])) a.push(a.shift()); return a; }
 
 // the teacher's preview gets the full sheet; show it exactly as a student would see it
 function asStudent(sh) {
   return {...sh, questions: sh.questions.map((q, n) => {
     const v = {n, type: q.type, q: q.q, section: q.section || '', img: q.img || ''};
-    if (q.type === 'mcq') v.options = q.options;
+    if (q.type === 'mcq' || q.type === 'multi') v.options = q.options;
     if (q.type === 'fill') v.blanks = q.answer.length;
     if (q.type === 'match') { v.left = q.pairs.map(p => p[0]); v.right = shuffle(q.pairs.map(p => p[1]), ID); }
+    if (q.type === 'order') v.items = shuffle(q.items, ID);
+    if (q.type === 'bank') { v.blanks = q.answer.length; v.bank = shuffle(q.answer.map(a => a[0]).concat(q.extra || []), ID); }
+    if (q.type === 'sort') { v.groups = q.groups.map(g => g.name); v.bank = shuffle(q.groups.flatMap(g => g.items), ID); }
+    if (q.type === 'label') { v.spots = q.labels.map(l => ({x: l.x, y: l.y})); v.bank = shuffle(q.labels.map(l => l.answer[0]), ID); }
+    if (q.type === 'cross') v.grid = {rows: q.grid.rows, cols: q.grid.cols, entries: q.grid.entries.map(({word, ...e}) => e)};
     return v; })};
 }
 
@@ -84,6 +126,20 @@ async function load() {
   } catch (e) { app.innerHTML = '<p class="msg err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached. Check the internet and try again.' : e.message) + '</p>'; }
 }
 
+const chip = t => `<span class="chip" draggable="true">${esc(t)}</span>`;
+const INSTANT = () => SHEET.feedback !== 'end';
+
+function crossHtml(q) {
+  const g = q.grid, cell = {}, nums = {};
+  g.entries.forEach(e => { nums[e.r + ',' + e.c] = e.num; for (let k = 0; k < e.len; k++) cell[(e.r + (e.dir === 'D' ? k : 0)) + ',' + (e.c + (e.dir === 'A' ? k : 0))] = 1; });
+  let h = `<div class="cwrap"><table class="cw" data-n="${q.n}">`;
+  for (let r = 0; r < g.rows; r++) { h += '<tr>'; for (let c = 0; c < g.cols; c++) { const k = r + ',' + c;
+    h += cell[k] ? `<td class="x">${nums[k] ? `<small>${nums[k]}</small>` : ''}<input maxlength="1" data-r="${r}" data-c="${c}" autocomplete="off" autocapitalize="characters" aria-label="row ${r + 1} column ${c + 1}"></td>` : '<td></td>'; }
+    h += '</tr>'; }
+  const list = d => g.entries.filter(e => e.dir === d).map(e => `<p><b>${e.num}.</b> ${esc(e.clue)} (${e.len})</p>`).join('');
+  return h + `</table></div><div class="clues"><div><h4>Across</h4>${list('A')}</div><div><h4>Down</h4>${list('D')}</div></div>`;
+}
+
 function render() {
   const s = SHEET, bits = [s.grade, s.subject, s.topic].filter(Boolean).join(' · ');
   let h = KEY ? '<div class="banner">Teacher preview: answers you check here are not saved.</div>' : '';
@@ -95,43 +151,175 @@ function render() {
   let sec = '';
   s.questions.forEach((q, i) => {
     if (q.section && q.section !== sec) { sec = q.section; h += `<div class="sec">${esc(sec)}</div>`; }
-    h += `<section class="card q" id="q${q.n}"><div><span class="qn">${i + 1}.</span>`;
+    h += `<section class="card q" id="q${q.n}" data-n="${q.n}"><div class="qtop"><div><span class="qn">${i + 1}.</span>`;
     if (q.type === 'fill') { let k = 0; h += esc(q.q).replace(/_{3,}/g, () => `<input type="text" class="blank" data-n="${q.n}" data-b="${k++}" autocomplete="off" autocapitalize="off" aria-label="blank ${k}">`); }
+    else if (q.type === 'bank') { let k = 0; h += esc(q.q).replace(/_{3,}/g, () => `<span class="slot" data-b="${k++}" aria-label="blank ${k}"></span>`); }
     else h += esc(q.q);
-    h += '</div>' + (q.img ? `<img src="${q.img}" alt="">` : '');
+    h += `</div><button type="button" class="say" data-n="${q.n}" title="Read aloud" aria-label="Read aloud">🔊</button></div>`;
+    if (q.img && q.type !== 'label') h += `<img src="${q.img}" alt="">`;
     if (q.type === 'mcq') h += '<div class="opts">' + q.options.map((o, k) => `<button type="button" class="opt" data-n="${q.n}" data-v="${k}"><span class="dot"></span>${esc(o)}</button>`).join('') + '</div>';
+    if (q.type === 'multi') h += '<div class="meta">Choose all the correct answers.</div><div class="opts">' + q.options.map((o, k) => `<button type="button" class="opt sq" data-n="${q.n}" data-v="${k}" data-multi="1"><span class="dot"></span>${esc(o)}</button>`).join('') + '</div>';
     if (q.type === 'tf') h += `<div class="opts tf"><button type="button" class="opt" data-n="${q.n}" data-v="true"><span class="dot"></span>True</button><button type="button" class="opt" data-n="${q.n}" data-v="false"><span class="dot"></span>False</button></div>`;
     if (q.type === 'short') h += `<input type="text" class="short" data-n="${q.n}" style="width:100%;margin-top:10px" placeholder="Type your answer" autocomplete="off">`;
     if (q.type === 'match') h += '<div class="match">' + q.left.map((l, k) => `<div>${esc(l)}</div><select data-n="${q.n}" data-b="${k}"><option value="">Choose…</option>${q.right.map(r => `<option>${esc(r)}</option>`).join('')}</select>`).join('') + '</div>';
+    if (q.type === 'order') h += '<div class="meta">Use the arrows to put these in the right order.</div><div class="ord">' + q.items.map(t => `<div class="it"><b></b><span>${esc(t)}</span><button type="button" data-mv="-1" aria-label="move up">↑</button><button type="button" data-mv="1" aria-label="move down">↓</button></div>`).join('') + '</div>';
+    if (q.type === 'sort') h += '<div class="meta">Tap a word, then tap its group (or drag it).</div><div class="groups">' + q.groups.map(g => `<div class="grp" data-g="${esc(g)}"><h4>${esc(g)}</h4></div>`).join('') + '</div>';
+    if (q.type === 'label') h += '<div class="meta">Tap a word, then tap its box on the picture (or drag it).</div><div class="lab">' + `<img src="${q.img}" alt="">` + q.spots.map((p, k) => `<span class="slot" data-b="${k}" data-num="${k + 1}" style="left:${p.x}%;top:${p.y}%"></span>`).join('') + '</div>';
+    if (q.bank) h += (q.type === 'bank' ? '<div class="meta">Tap a word, then tap its blank (or drag it).</div>' : '') + '<div class="bank">' + q.bank.map(chip).join('') + '</div>';
+    if (q.type === 'cross') h += crossHtml(q);
+    if (INSTANT()) h += `<button type="button" class="chkb" data-n="${q.n}">Check</button>`;
     h += '<div class="fb hide"></div></section>';
   });
   h += '<section class="card"><button class="main" id="go">Finish and check my answers</button><p class="err hide" id="er" style="text-align:center;margin:10px 0 0"></p></section>';
   app.innerHTML = h;
-  app.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (DONE) return;
-    app.querySelectorAll(`.opt[data-n="${b.dataset.n}"]`).forEach(x => x.classList.remove('on')); b.classList.add('on');
-    ANS[b.dataset.n] = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v; });
+  app.querySelectorAll('.ord').forEach(numberOrder);
   document.getElementById('go').onclick = submit;
 }
 
-function collect() {
-  SHEET.questions.forEach(q => {
-    if (q.type === 'fill') ANS[q.n] = [...app.querySelectorAll(`.blank[data-n="${q.n}"]`)].map(x => x.value);
-    if (q.type === 'short') ANS[q.n] = app.querySelector(`.short[data-n="${q.n}"]`).value;
-    if (q.type === 'match') ANS[q.n] = [...app.querySelectorAll(`select[data-n="${q.n}"]`)].map(x => x.value);
-  });
+const card = el => el.closest('.q');
+const locked = el => DONE || card(el).classList.contains('locked');
+function numberOrder(o) { [...o.children].forEach((it, k) => it.querySelector('b').textContent = (k + 1) + '.'); }
+function clearSel() { if (SEL) SEL.classList.remove('sel'); SEL = null; app.querySelectorAll('.want').forEach(x => x.classList.remove('want')); }
+function place(ch, target) {
+  const c = card(ch);
+  if (target.classList.contains('slot') && target.firstElementChild && target.firstElementChild !== ch) c.querySelector('.bank').appendChild(target.firstElementChild);
+  if (target.classList.contains('grp') || target.classList.contains('slot') || target.classList.contains('bank')) target.appendChild(ch);
+  clearSel();
 }
+app.addEventListener('click', e => {
+  const t = e.target;
+  const say = t.closest('.say'); if (say) return speak(+say.dataset.n, say);
+  const ck = t.closest('.chkb'); if (ck) return checkOne(+ck.dataset.n);
+  if (!t.closest('.q') || locked(t)) return;
+  const b = t.closest('.opt');
+  if (b) { const n = b.dataset.n;
+    if (b.dataset.multi) { b.classList.toggle('on'); ANS[n] = [...app.querySelectorAll(`.opt[data-n="${n}"].on`)].map(x => +x.dataset.v); return; }
+    app.querySelectorAll(`.opt[data-n="${n}"]`).forEach(x => x.classList.remove('on')); b.classList.add('on');
+    ANS[n] = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v; return; }
+  const mv = t.closest('[data-mv]');
+  if (mv) { const it = mv.closest('.it'), o = it.parentNode;
+    if (mv.dataset.mv === '-1' && it.previousElementSibling) o.insertBefore(it, it.previousElementSibling);
+    if (mv.dataset.mv === '1' && it.nextElementSibling) o.insertBefore(it.nextElementSibling, it);
+    numberOrder(o); return; }
+  const ch = t.closest('.chip');
+  if (ch) { if (SEL === ch) return clearSel();
+    if (SEL && card(SEL) === card(ch) && ch.parentNode.classList.contains('slot')) return place(SEL, ch.parentNode);
+    if (!ch.parentNode.classList.contains('bank') && !SEL) { card(ch).querySelector('.bank').appendChild(ch); return; }
+    clearSel(); SEL = ch; ch.classList.add('sel');
+    card(ch).querySelectorAll('.slot,.grp').forEach(x => x.classList.add('want')); return; }
+  const tg = t.closest('.slot,.grp,.bank');
+  if (tg && SEL && card(SEL) === card(tg)) place(SEL, tg);
+});
+app.addEventListener('dragstart', e => { const ch = e.target.closest && e.target.closest('.chip'); if (!ch || locked(ch)) return e.preventDefault(); clearSel(); SEL = ch; e.dataTransfer.setData('text/plain', ''); });
+app.addEventListener('dragover', e => { const tg = e.target.closest('.slot,.grp,.bank'); if (tg && SEL && card(SEL) === card(tg)) e.preventDefault(); });
+app.addEventListener('drop', e => { const tg = e.target.closest('.slot,.grp,.bank'); if (tg && SEL && card(SEL) === card(tg)) { e.preventDefault(); place(SEL, tg); } });
+app.addEventListener('dragend', clearSel);
+
+// crossword typing: move along the word being filled
+let CDIR = 'A';
+function cwCell(tb, r, c) { return tb.querySelector(`input[data-r="${r}"][data-c="${c}"]`); }
+app.addEventListener('focusin', e => { const i = e.target; if (!i.matches('table.cw input')) return; const tb = i.closest('table'), r = +i.dataset.r, c = +i.dataset.c;
+  const a = cwCell(tb, r, c - 1) || cwCell(tb, r, c + 1), d = cwCell(tb, r - 1, c) || cwCell(tb, r + 1, c);
+  if (!a && d) CDIR = 'D'; if (a && !d) CDIR = 'A'; });
+app.addEventListener('input', e => { const i = e.target; if (!i.matches('table.cw input')) return;
+  i.value = i.value.replace(/[^a-z]/gi, '').slice(-1).toUpperCase();
+  if (i.value) { const nx = cwCell(i.closest('table'), +i.dataset.r + (CDIR === 'D'), +i.dataset.c + (CDIR === 'A')); if (nx) nx.focus(); } });
+app.addEventListener('keydown', e => { const i = e.target; if (!i.matches('table.cw input')) return; const tb = i.closest('table'), r = +i.dataset.r, c = +i.dataset.c;
+  const mv = {ArrowLeft: [0, -1, 'A'], ArrowRight: [0, 1, 'A'], ArrowUp: [-1, 0, 'D'], ArrowDown: [1, 0, 'D']}[e.key];
+  if (mv) { const nx = cwCell(tb, r + mv[0], c + mv[1]); CDIR = mv[2]; if (nx) { nx.focus(); e.preventDefault(); } }
+  if (e.key === 'Backspace' && !i.value) { const pv = cwCell(tb, r - (CDIR === 'D'), c - (CDIR === 'A')); if (pv) { pv.focus(); pv.value = ''; e.preventDefault(); } } });
+
+function answerOf(q) {
+  const c = document.getElementById('q' + q.n);
+  if (q.type === 'fill') return [...c.querySelectorAll('.blank')].map(x => x.value);
+  if (q.type === 'short') return c.querySelector('.short').value;
+  if (q.type === 'match') return [...c.querySelectorAll('select')].map(x => x.value);
+  if (q.type === 'order') return [...c.querySelectorAll('.it span')].map(x => x.textContent);
+  if (q.type === 'bank' || q.type === 'label') return [...c.querySelectorAll('.slot')].map(x => x.textContent);
+  if (q.type === 'sort') { const o = {}; c.querySelectorAll('.grp').forEach(g => g.querySelectorAll('.chip').forEach(ch => o[ch.textContent] = g.dataset.g)); return o; }
+  if (q.type === 'cross') { const tb = c.querySelector('table');
+    return q.grid.entries.map(e => Array.from({length: e.len}, (_, k) => (cwCell(tb, e.r + (e.dir === 'D' ? k : 0), e.c + (e.dir === 'A' ? k : 0)) || {}).value || ' ').join('')); }
+  return ANS[q.n];
+}
+function collect() { SHEET.questions.forEach(q => { if (!['mcq', 'tf', 'multi'].includes(q.type)) ANS[q.n] = answerOf(q); }); }
 
 function unanswered() {
   return SHEET.questions.filter(q => { const a = ANS[q.n];
     if (q.type === 'mcq' || q.type === 'tf') return a === undefined;
+    if (q.type === 'order') return false;
     if (Array.isArray(a)) return a.every(x => !String(x).trim());
+    if (a && typeof a === 'object') return !Object.keys(a).length;
     return !String(a || '').trim(); }).length;
+}
+
+function fmt(q, c) {
+  if (q.type === 'mcq') return q.options[c];
+  if (q.type === 'multi') return c.map(k => q.options[k]).join(', ');
+  if (q.type === 'tf') return c ? 'True' : 'False';
+  if (q.type === 'match') return q.left.map((l, k) => l + ' → ' + c[k]).join('; ');
+  if (q.type === 'order') return c.join(' → ');
+  if (q.type === 'sort') return Object.entries(c).map(([g, xs]) => g + ': ' + xs.join(', ')).join('; ');
+  if (q.type === 'label') return c.map((x, k) => (k + 1) + ' ' + x).join('; ');
+  if (q.type === 'cross') return q.grid.entries.map((e, k) => e.num + (e.dir === 'A' ? ' across ' : ' down ') + c[k]).join('; ');
+  return Array.isArray(c) ? c.join(', ') : c;
+}
+function feedback(q, score, correct, why, note) {
+  if (SECOND.has(q.n) && note === undefined) { note = '✓ Correct on the second try (half marks).'; score = 0.5; }
+  const card = document.getElementById('q' + q.n), fb = card.querySelector('.fb');
+  const cls = score >= 1 ? 'ok' : score > 0 ? 'part' : 'no';
+  card.classList.remove('ok', 'part', 'no'); card.classList.add(cls); fb.className = 'fb ' + cls;
+  fb.innerHTML = esc(note || (score >= 1 ? '✓ Correct' : (score > 0 ? '◐ Partly correct. ' : '✗ Not correct. ') + 'Answer: ' + fmt(q, correct)))
+    + (why ? `<div class="why">💡 ${esc(why)}</div>` : '');
+}
+function lock(n) { const c = document.getElementById('q' + n); c.classList.add('locked'); c.querySelectorAll('input,select,button:not(.say)').forEach(x => x.disabled = true); }
+
+async function checkOne(n) {
+  const q = SHEET.questions.find(x => x.n === n), btn = document.querySelector(`.chkb[data-n="${n}"]`), answer = answerOf(q);
+  const empty = Array.isArray(answer) ? answer.every(x => !String(x).trim()) : answer && typeof answer === 'object' ? !Object.keys(answer).length : answer === undefined || !String(answer).trim();
+  if (empty && q.type !== 'order') { feedback(q, 0, null, '', 'Answer the question first, then press Check.'); return; }
+  const final = (TRIES[n] || 0) >= 1; btn.disabled = true;
+  try {
+    const body = {n, answer, final}; if (KEY) body.key = KEY;
+    const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + '/check', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not check.');
+    TRIES[n] = (TRIES[n] || 0) + 1;
+    if (d.score >= 1 || final) { if (final && d.score >= 1) SECOND.add(n);
+      feedback(q, d.score, d.correct, d.why); lock(n); btn.remove(); return; }
+    feedback(q, d.score, null, '', d.score > 0 ? '◐ Partly right. Have one more try!' : '✗ Not quite. Have one more try!');
+    btn.textContent = 'Check again';
+  } catch (e) { feedback(q, 0, null, '', e.message === 'Failed to fetch' ? 'The school server could not be reached. Try again.' : e.message); }
+  btn.disabled = false;
+}
+
+// read aloud in an Indian English voice where the device has one
+let VOICES = [];
+const loadVoices = () => VOICES = speechSynthesis.getVoices();
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function speak(n, btn) {
+  if (!('speechSynthesis' in window)) { alert('Read aloud is not available in this browser.'); return; }
+  const on = btn.classList.contains('on'); speechSynthesis.cancel(); app.querySelectorAll('.say.on').forEach(x => x.classList.remove('on'));
+  if (on) return;
+  const q = SHEET.questions.find(x => x.n === n), hi = /hindi|sanskrit/i.test(SHEET.subject || '') && /[\u0900-\u097F]/.test(q.q);
+  let t = q.q.replace(/_{3,}/g, ' blank ');
+  if (q.options) t += '. ' + q.options.map((o, k) => 'Option ' + (k + 1) + ': ' + o).join('. ');
+  if (q.type === 'tf') t += '. True or false?';
+  if (q.items) t += '. ' + q.items.join('. ');
+  if (q.groups) t += '. Groups: ' + q.groups.join(', ');
+  if (q.bank) t += '. Words: ' + q.bank.join(', ');
+  if (q.type === 'match') t += '. ' + q.left.join('. ');
+  if (q.type === 'cross') t += '. ' + q.grid.entries.map(e => e.num + (e.dir === 'A' ? ' across: ' : ' down: ') + e.clue).join('. ');
+  const u = new SpeechSynthesisUtterance(t), want = hi ? 'hi-IN' : 'en-IN';
+  u.lang = want; u.rate = 0.9;
+  const v = VOICES.find(v => v.lang.replace('_', '-') === want) || VOICES.find(v => /india/i.test(v.name) && (!hi || /hi/i.test(v.lang)));
+  if (v) u.voice = v;
+  u.onend = u.onerror = () => btn.classList.remove('on');
+  btn.classList.add('on'); speechSynthesis.speak(u);
 }
 
 async function submit() {
   const er = document.getElementById('er'), go = document.getElementById('go');
   er.classList.add('hide'); collect();
-  const body = {answers: ANS};
+  const body = {answers: ANS, tries: TRIES};
   if (KEY) body.key = KEY;
   else {
     body.student = document.getElementById('nm').value.trim(); body.cls = document.getElementById('cl').value.trim(); body.section = document.getElementById('se').value.trim().toUpperCase();
@@ -149,18 +337,11 @@ async function submit() {
 }
 
 function show(d) {
-  DONE = true;
-  app.querySelectorAll('input,select').forEach(x => x.disabled = true);
+  DONE = true; clearSel();
+  app.querySelectorAll('input,select,.chkb,.it button').forEach(x => x.disabled = true);
   d.results.forEach(r => {
-    const q = SHEET.questions.find(x => x.n === r.n), card = document.getElementById('q' + r.n), fb = card.querySelector('.fb');
-    const cls = r.score >= 1 ? 'ok' : r.score > 0 ? 'part' : 'no';
-    card.classList.add(cls); fb.className = 'fb ' + cls;
-    let c = r.correct;
-    if (q.type === 'mcq') c = q.options[c];
-    if (q.type === 'tf') c = c ? 'True' : 'False';
-    if (q.type === 'match') c = q.left.map((l, k) => l + ' → ' + c[k]).join('; ');
-    if (Array.isArray(c)) c = c.join(', ');
-    fb.textContent = r.score >= 1 ? '✓ Correct' : (r.score > 0 ? '◐ Partly correct. ' : '✗ Not correct. ') + 'Answer: ' + c;
+    const q = SHEET.questions.find(x => x.n === r.n);
+    feedback(q, r.score, r.correct, r.why);
   });
   const pct = Math.round(100 * d.score / d.total);
   const box = document.createElement('section'); box.className = 'card score';

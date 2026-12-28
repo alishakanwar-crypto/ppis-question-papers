@@ -23,7 +23,8 @@ button{font:inherit;font-weight:600;cursor:pointer;border-radius:4px;padding:5px
 button.ok{background:var(--good);color:#fff;border-color:var(--good)}button.no{background:var(--red);color:#fff;border-color:var(--red)}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .submitted{background:#EEF4FF;color:#1D3A8A}.approved{background:#EAF6EF;color:var(--good)}.changes{background:#FEF3F2;color:#B42318}
-.err{color:#B42318}.hint{color:var(--soft);font-size:13px}
+.err{color:#B42318}.good{color:var(--good);font-size:13px;font-weight:600}
+.flags{color:#912018;font-size:13px;margin:2px 0}.flags summary{font-weight:700;cursor:pointer}.hint{color:var(--soft);font-size:13px}
 a{color:#1D3A8A}
 </style>
 </head>
@@ -42,6 +43,8 @@ const api = P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : '';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const L = {submitted: 'Waiting for review', approved: 'Approved', changes: 'Changes needed'};
 let ALL = [];
+const chk = c => !c ? '<span class="hint">Self-check did not run</span><br>' : !c.flags.length ? '<span class="good">Self-check: no problems found</span><br>'
+  : `<details class="flags"><summary>Self-check: ${c.flags.length} possible problem(s)</summary>${c.flags.map(f => `Q${f.n}: ${esc(f.issue)}`).join('<br>')}</details>`;
 async function load() {
   try { const r = await fetch(API + '/api/lw/review?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error); ALL = d.sheets; show(); }
   catch (e) { document.getElementById('list').innerHTML = '<p class="err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached.' : e.message || 'Could not load.') + '</p>'; }
@@ -51,7 +54,7 @@ function show() {
   const rows = ALL.filter(s => (!f || s.status === f) && (!q || [s.teacher, s.grade, s.subject, s.title, s.topic].join(' ').toLowerCase().includes(q)));
   document.getElementById('n').textContent = `${rows.length} of ${ALL.length}`;
   document.getElementById('list').innerHTML = rows.length ? '<table><tr><th style="width:34%">Worksheet</th><th>Teacher</th><th>Grade / Subject</th><th>Concept → Chapter</th><th class="c">Qs</th><th class="c">Attempts</th><th class="c">Status</th><th style="width:210px">Action</th></tr>'
-    + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>
+    + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>${chk(s.check)}
       <a target="_blank" href="worksheet.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Try as student</a> ·
       <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
       <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>

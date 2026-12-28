@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PPIS Live Worksheet</title>
+<meta name="theme-color" content="#7a1020">
+<style>
+:root{--red:#c8202e;--ink:#1d2433;--mute:#667085;--line:#e4e7ec;--bg:#f6f7f9;--good:#067647;--goodbg:#ecfdf3;--bad:#b42318;--badbg:#fef3f2}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+header img{height:40px}
+header h1{font-size:18px;margin:0;line-height:1.2}
+header small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+main{max-width:820px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.title{font-size:22px;font-weight:700;margin:0}
+.meta{color:var(--mute);font-size:14px;margin-top:4px}
+.ins{background:#fff8e6;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:15px}
+.sec{font-weight:700;color:var(--red);margin:18px 4px 6px;font-size:15px;text-transform:uppercase;letter-spacing:.03em}
+.qn{font-weight:700;margin-right:6px}
+.q img{max-width:100%;max-height:320px;border-radius:8px;display:block;margin:8px 0}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opt{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff;font:inherit;text-align:left;color:inherit}
+.opt.on{border-color:var(--red);background:#fff5f6}
+.opt .dot{width:20px;height:20px;border-radius:50%;border:2px solid #98a2b3;flex:none}
+.opt.on .dot{border-color:var(--red);background:radial-gradient(var(--red) 45%,#fff 50%)}
+.tf{grid-template-columns:1fr 1fr}
+input[type=text],select{font:inherit;padding:8px 10px;border:2px solid #cfd4dc;border-radius:10px;background:#fff;color:inherit}
+.blank{width:9em;max-width:60vw;padding:4px 8px;margin:2px 2px;border-width:0 0 2px;border-radius:0;background:#fafafa}
+.match{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;align-items:center}
+.match select{width:100%}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+.row input,.row select{width:100%}
+button.main{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px;width:100%;background:var(--red);color:#fff;cursor:pointer;font-size:18px}
+button.main:disabled{opacity:.6}
+.q.ok{border-color:#abefc6;background:var(--goodbg)}
+.q.no{border-color:#fecdca;background:var(--badbg)}
+.q.part{border-color:#fedf89;background:#fffaeb}
+.fb{margin-top:10px;font-size:15px;font-weight:600}
+.fb.ok{color:var(--good)} .fb.no{color:var(--bad)} .fb.part{color:#b54708}
+.score{text-align:center}
+.score .big{font-size:44px;font-weight:800;color:var(--red);line-height:1.1}
+.msg{color:var(--mute);text-align:center;padding:30px 10px}
+.err{color:var(--bad)}
+.banner{background:#eef4ff;border:1px solid #c7d7fe;color:#1d3a8a;border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><img src="ppis-logo.png" alt="PPIS"><h1>Live Worksheet<small>P.P. International School</small></h1></header>
+<main id="app"><p class="msg">Loading the worksheet…</p></main>
+<script>
+const P = new URLSearchParams(location.search);
+const API = (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(P.get('api') || '') ? P.get('api') : 'https://ppis-whatsapp-bot.fly.dev').replace(/\/$/, '');
+const ID = P.get('id') || '', KEY = P.get('key') || '';
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let SHEET = null, ANS = {}, DONE = false;
+
+function shuffle(a, seed) { a = a.slice(); let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0;
+  for (let i = a.length - 1; i > 0; i--) { s = (s * 1103515245 + 12345) >>> 0; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// the teacher's preview gets the full sheet; show it exactly as a student would see it
+function asStudent(sh) {
+  return {...sh, questions: sh.questions.map((q, n) => {
+    const v = {n, type: q.type, q: q.q, section: q.section || '', img: q.img || ''};
+    if (q.type === 'mcq') v.options = q.options;
+    if (q.type === 'fill') v.blanks = q.answer.length;
+    if (q.type === 'match') { v.left = q.pairs.map(p => p[0]); v.right = shuffle(q.pairs.map(p => p[1]), ID); }
+    return v; })};
+}
+
+async function load() {
+  if (!ID) { app.innerHTML = '<p class="msg err">This link is incomplete. Please ask your teacher for the worksheet link.</p>'; return; }
+  try {
+    const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + (KEY ? '?key=' + encodeURIComponent(KEY) : ''));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'The worksheet could not be opened.');
+    SHEET = KEY ? asStudent(d.sheet) : d.sheet;
+    render();
+  } catch (e) { app.innerHTML = '<p class="msg err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached. Check the internet and try again.' : e.message) + '</p>'; }
+}
+
+function render() {
+  const s = SHEET, bits = [s.grade, s.subject, s.topic].filter(Boolean).join(' · ');
+  let h = KEY ? '<div class="banner">Teacher preview: answers you check here are not saved.</div>' : '';
+  h += `<section class="card"><p class="title">${esc(s.title || 'Retain Bridge Worksheet')}</p><div class="meta">${esc(bits)}${s.teacher ? ' · ' + esc(s.teacher) : ''}</div>`
+    + (s.instructions ? `<div class="ins">${esc(s.instructions)}</div>` : '')
+    + (KEY ? '' : `<div class="row" style="margin-top:12px"><div><label for="nm">Your name</label><input id="nm" type="text" autocomplete="name"></div>
+       <div><label for="cl">Class</label><input id="cl" type="text" value="${esc((s.grade || '').replace(/^grade\s*/i, ''))}"></div>
+       <div><label for="se">Section</label><input id="se" type="text" maxlength="3"></div></div>`) + '</section>';
+  let sec = '';
+  s.questions.forEach((q, i) => {
+    if (q.section && q.section !== sec) { sec = q.section; h += `<div class="sec">${esc(sec)}</div>`; }
+    h += `<section class="card q" id="q${q.n}"><div><span class="qn">${i + 1}.</span>`;
+    if (q.type === 'fill') { let k = 0; h += esc(q.q).replace(/_{3,}/g, () => `<input type="text" class="blank" data-n="${q.n}" data-b="${k++}" autocomplete="off" autocapitalize="off" aria-label="blank ${k}">`); }
+    else h += esc(q.q);
+    h += '</div>' + (q.img ? `<img src="${q.img}" alt="">` : '');
+    if (q.type === 'mcq') h += '<div class="opts">' + q.options.map((o, k) => `<button type="button" class="opt" data-n="${q.n}" data-v="${k}"><span class="dot"></span>${esc(o)}</button>`).join('') + '</div>';
+    if (q.type === 'tf') h += `<div class="opts tf"><button type="button" class="opt" data-n="${q.n}" data-v="true"><span class="dot"></span>True</button><button type="button" class="opt" data-n="${q.n}" data-v="false"><span class="dot"></span>False</button></div>`;
+    if (q.type === 'short') h += `<input type="text" class="short" data-n="${q.n}" style="width:100%;margin-top:10px" placeholder="Type your answer" autocomplete="off">`;
+    if (q.type === 'match') h += '<div class="match">' + q.left.map((l, k) => `<div>${esc(l)}</div><select data-n="${q.n}" data-b="${k}"><option value="">Choose…</option>${q.right.map(r => `<option>${esc(r)}</option>`).join('')}</select>`).join('') + '</div>';
+    h += '<div class="fb hide"></div></section>';
+  });
+  h += '<section class="card"><button class="main" id="go">Finish and check my answers</button><p class="err hide" id="er" style="text-align:center;margin:10px 0 0"></p></section>';
+  app.innerHTML = h;
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (DONE) return;
+    app.querySelectorAll(`.opt[data-n="${b.dataset.n}"]`).forEach(x => x.classList.remove('on')); b.classList.add('on');
+    ANS[b.dataset.n] = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : +b.dataset.v; });
+  document.getElementById('go').onclick = submit;
+}
+
+function collect() {
+  SHEET.questions.forEach(q => {
+    if (q.type === 'fill') ANS[q.n] = [...app.querySelectorAll(`.blank[data-n="${q.n}"]`)].map(x => x.value);
+    if (q.type === 'short') ANS[q.n] = app.querySelector(`.short[data-n="${q.n}"]`).value;
+    if (q.type === 'match') ANS[q.n] = [...app.querySelectorAll(`select[data-n="${q.n}"]`)].map(x => x.value);
+  });
+}
+
+function unanswered() {
+  return SHEET.questions.filter(q => { const a = ANS[q.n];
+    if (q.type === 'mcq' || q.type === 'tf') return a === undefined;
+    if (Array.isArray(a)) return a.every(x => !String(x).trim());
+    return !String(a || '').trim(); }).length;
+}
+
+async function submit() {
+  const er = document.getElementById('er'), go = document.getElementById('go');
+  er.classList.add('hide'); collect();
+  const body = {answers: ANS};
+  if (KEY) body.key = KEY;
+  else {
+    body.student = document.getElementById('nm').value.trim(); body.cls = document.getElementById('cl').value.trim(); body.section = document.getElementById('se').value.trim().toUpperCase();
+    if (!body.student) { er.textContent = 'Please type your name at the top first.'; er.classList.remove('hide'); document.getElementById('nm').focus(); return; }
+  }
+  const left = unanswered();
+  if (left && !confirm(`You have not answered ${left} question${left > 1 ? 's' : ''}. Finish anyway?`)) return;
+  go.disabled = true; go.textContent = 'Checking…';
+  try {
+    const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + '/submit', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Could not check the answers.');
+    show(d);
+  } catch (e) { go.disabled = false; go.textContent = 'Finish and check my answers'; er.textContent = e.message === 'Failed to fetch' ? 'The school server could not be reached. Your answers are still here; try again.' : e.message; er.classList.remove('hide'); }
+}
+
+function show(d) {
+  DONE = true;
+  app.querySelectorAll('input,select').forEach(x => x.disabled = true);
+  d.results.forEach(r => {
+    const q = SHEET.questions.find(x => x.n === r.n), card = document.getElementById('q' + r.n), fb = card.querySelector('.fb');
+    const cls = r.score >= 1 ? 'ok' : r.score > 0 ? 'part' : 'no';
+    card.classList.add(cls); fb.className = 'fb ' + cls;
+    let c = r.correct;
+    if (q.type === 'mcq') c = q.options[c];
+    if (q.type === 'tf') c = c ? 'True' : 'False';
+    if (q.type === 'match') c = q.left.map((l, k) => l + ' → ' + c[k]).join('; ');
+    if (Array.isArray(c)) c = c.join(', ');
+    fb.textContent = r.score >= 1 ? '✓ Correct' : (r.score > 0 ? '◐ Partly correct. ' : '✗ Not correct. ') + 'Answer: ' + c;
+  });
+  const pct = Math.round(100 * d.score / d.total);
+  const box = document.createElement('section'); box.className = 'card score';
+  box.innerHTML = `<div class="big">${d.score} / ${d.total}</div><div>${pct}% · ${pct >= 80 ? 'Excellent!' : pct >= 60 ? 'Good. Look again at the ones marked in red.' : 'Revise the ones marked in red with your teacher.'}</div>`
+    + (d.preview ? '<p class="meta">Preview only: not saved.</p>' : '<p class="meta">Your answers have been sent to your teacher.</p>');
+  app.insertBefore(box, app.children[KEY ? 2 : 1]);
+  document.getElementById('go').closest('.card').remove();
+  scrollTo({top: 0, behavior: 'smooth'});
+}
+load();
+</script>
+</body>
+</html>

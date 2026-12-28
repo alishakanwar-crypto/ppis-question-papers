@@ -124,6 +124,7 @@ async function readDocx(file) {
     let t = '';
     p.querySelectorAll('*').forEach(n => {
       if ((n.namespaceURI === W || n.namespaceURI === M) && n.localName === 't') t += n.textContent;
+      else if (n.namespaceURI === M && n.localName === 'den') t += '/';
       else if (n.namespaceURI === W && n.localName === 'tab') t += '\t';
       else if (n.namespaceURI === W && n.localName === 'br') t += '\n';
       else if (n.localName === 'blip') {

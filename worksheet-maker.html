@@ -249,7 +249,7 @@ $('save').onclick = async () => {
   $('save').disabled = true; s.className = 'status'; s.textContent = 'Saving and checking your worksheet… this takes about 20 seconds.';
   try { const r = await fetch(API + '/api/lw/sheets', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: ID || undefined, key: KEY || undefined, sheet})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not save.');
-    ID = d.id; KEY = d.key; STATUS = d.status; history.replaceState(null, '', '?id=' + encodeURIComponent(ID) + '&key=' + encodeURIComponent(KEY) + (P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : ''));
+    ID = d.id; KEY = d.key; STATUS = d.status; if (STATUS !== 'changes') COMMENT = ''; history.replaceState(null, '', '?id=' + encodeURIComponent(ID) + '&key=' + encodeURIComponent(KEY) + (P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : ''));
     remember(sheet.title); showLinks(); applyCheck(d.check); const nf = d.check ? d.check.flags.length : 0;
     s.className = nf ? 'status err' : 'status ok';
     s.textContent = nf ? `Saved and sent for review, but the self-check found ${nf} possible problem(s), marked in red above. Fix them and save again.`

@@ -300,7 +300,7 @@ function speak(n, btn) {
   const on = btn.classList.contains('on'); speechSynthesis.cancel(); app.querySelectorAll('.say.on').forEach(x => x.classList.remove('on'));
   if (on) return;
   const q = SHEET.questions.find(x => x.n === n), hi = /hindi|sanskrit/i.test(SHEET.subject || '') && /[\u0900-\u097F]/.test(q.q);
-  let t = q.q.replace(/_{3,}/g, ' blank ');
+  let t = q.q.replace(/\s*_{3,}\s*/g, ', ');
   if (q.options) t += '. ' + q.options.map((o, k) => 'Option ' + (k + 1) + ': ' + o).join('. ');
   if (q.type === 'tf') t += '. True or false?';
   if (q.items) t += '. ' + q.items.join('. ');

@@ -81,7 +81,7 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
 
 <section class="card">
   <h2>3. Check the questions</h2>
-  <p class="hint">Yellow questions had no answer in your key, so the answer was filled in for you: check them. Write accepted variants with a slash, e.g. <i>6 / six</i>. Use ___ for each blank.</p>
+  <p class="hint">Yellow questions had no answer in your key, so the answer was filled in for you: check them. Write accepted variants with a slash between spaces, e.g. <i>6 / six</i> (a fraction like 1/2 stays one answer). Use ___ for each blank.</p>
   <div id="qs"></div>
   <div class="bar"><span class="hint">Add:</span>
     <button class="ghost" data-add="mcq">Multiple choice</button><button class="ghost" data-add="tf">True / False</button>
@@ -104,7 +104,7 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
 <script src="vendor/jszip.min.js"></script>
 <script>
 const P = new URLSearchParams(location.search);
-const API = (P.get('api') || 'https://ppis-whatsapp-bot.fly.dev').replace(/\/$/, '');
+const API = (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(P.get('api') || '') ? P.get('api') : 'https://ppis-whatsapp-bot.fly.dev').replace(/\/$/, '');
 const BASE = location.href.replace(/[^/]*$/, '');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -119,11 +119,11 @@ async function readDocx(file) {
   const xml = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
   const relsF = zip.file('word/_rels/document.xml.rels'), rels = {};
   if (relsF) new DOMParser().parseFromString(await relsF.async('string'), 'application/xml').querySelectorAll('Relationship').forEach(r => rels[r.getAttribute('Id')] = r.getAttribute('Target'));
-  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', imgs = [], jobs = [];
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', M = 'http://schemas.openxmlformats.org/officeDocument/2006/math', imgs = [], jobs = [];
   function para(p) {
     let t = '';
     p.querySelectorAll('*').forEach(n => {
-      if (n.namespaceURI === W && n.localName === 't') t += n.textContent;
+      if ((n.namespaceURI === W || n.namespaceURI === M) && n.localName === 't') t += n.textContent;
       else if (n.namespaceURI === W && n.localName === 'tab') t += '\t';
       else if (n.namespaceURI === W && n.localName === 'br') t += '\n';
       else if (n.localName === 'blip') {
@@ -170,7 +170,8 @@ $('convert').onclick = async () => {
   } catch (e) { s.className = 'status err'; s.textContent = e.message === 'Failed to fetch' ? 'The school server could not be reached. Try again.' : e.message; }
   b.disabled = false;
 };
-const alts = a => (Array.isArray(a) ? a : String(a ?? '').split('/')).map(x => String(x).trim()).filter(Boolean).join(' / ');
+const SEP = /\s+\/\s+/;
+const alts = a => (Array.isArray(a) ? a : String(a ?? '').split(SEP)).map(x => String(x).trim()).filter(Boolean).join(' / ');
 function fromAI(q) {
   const e = {type: q.type, q: q.q || '', section: q.section || '', ai: !!q.ai, img: (q.img && IMGS[q.img - 1]) || ''};
   if (q.type === 'mcq') { e.options = (q.options || []).join('\n'); e.answer = +q.answer || 0; }
@@ -180,15 +181,14 @@ function fromAI(q) {
   if (q.type === 'short') e.answer = alts(q.answer);
   return e;
 }
-function fromSaved(q) { return fromAI({...q, img: 0}) && {...fromAI({...q, img: 0}), img: q.img || ''}; }
 function toSheet() {
   const sheet = {}; META.forEach(k => sheet[k] = $(k).value.trim());
   sheet.questions = QS.map(q => { const o = {type: q.type, q: q.q.trim(), section: q.section || ''}; if (q.img) o.img = q.img;
     if (q.type === 'mcq') { o.options = q.options.split('\n').map(x => x.trim()).filter(Boolean); o.answer = +q.answer; }
     if (q.type === 'tf') o.answer = !!q.answer;
-    if (q.type === 'fill') o.answer = blanks(q.q).map((_, i) => String(q.answer[i] || '').split('/').map(x => x.trim()).filter(Boolean));
-    if (q.type === 'match') o.pairs = q.pairs.split('\n').map(l => l.split('=').map(x => x.trim())).filter(p => p.length >= 2 && p[0] && p[1]);
-    if (q.type === 'short') o.answer = q.answer.split('/').map(x => x.trim()).filter(Boolean);
+    if (q.type === 'fill') o.answer = blanks(q.q).map((_, i) => String(q.answer[i] || '').split(SEP).map(x => x.trim()).filter(Boolean));
+    if (q.type === 'match') o.pairs = q.pairs.split('\n').map(l => { const k = l.indexOf('='); return k < 0 ? [l.trim()] : [l.slice(0, k).trim(), l.slice(k + 1).trim()]; }).filter(p => p.length >= 2 && p[0] && p[1]);
+    if (q.type === 'short') o.answer = q.answer.split(SEP).map(x => x.trim()).filter(Boolean);
     return o; });
   return sheet;
 }
@@ -212,6 +212,7 @@ function render() {
 function blank(type) { return {type, q: '', section: '', ai: false, img: '', options: '', answer: type === 'fill' ? [] : type === 'tf' ? true : type === 'mcq' ? 0 : '', pairs: ''}; }
 document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { QS.push(blank(b.dataset.add)); render(); });
 $('qs').addEventListener('input', e => { const c = e.target.closest('.q'); if (!c) return; const q = QS[+c.dataset.i], k = e.target.dataset.k; q.ai = q.ai && k !== 'answer' && k !== 'blank' ? q.ai : false;
+  if (k === 'options' && q.type === 'mcq') { const was = q.options.split('\n').filter(x => x.trim())[q.answer], now = e.target.value.split('\n').filter(x => x.trim()); if (now.indexOf(was) >= 0) q.answer = now.indexOf(was); }
   if (k === 'q' || k === 'options' || k === 'pairs') q[k] = e.target.value;
   if (k === 'answer') q.answer = q.type === 'tf' ? e.target.value === '1' : q.type === 'mcq' ? +e.target.value : e.target.value;
   if (k === 'blank') { q.answer = q.answer || []; q.answer[+e.target.dataset.b] = e.target.value; }
@@ -271,7 +272,7 @@ $('csv').onclick = () => { if (!RES || !RES.count) return alert('No results yet.
   const n = RES.questions.length, rows = [['Time', 'Student', 'Class', 'Section', 'Score', 'Out of', ...RES.questions.map(q => 'Q' + (q.n + 1))]];
   RES.attempts.forEach(a => rows.push([a.time, a.student, a.cls, a.section, a.score, a.total, ...a.marks.slice(0, n)]));
   rows.push([]); rows.push(['', '% correct', '', '', '', '', ...RES.questions.map(q => q.pct + '%')]);
-  const csv = '\ufeff' + rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const csv = '\ufeff' + rows.map(r => r.map(v => '"' + String(v ?? '').replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""') + '"').join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = ($('title').value || 'worksheet') + ' results.csv'; a.click(); };
 
 // ---------------- open an existing worksheet

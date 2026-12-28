@@ -155,7 +155,7 @@ function render() {
     if (q.type === 'fill') { let k = 0; h += esc(q.q).replace(/_{3,}/g, () => `<input type="text" class="blank" data-n="${q.n}" data-b="${k++}" autocomplete="off" autocapitalize="off" aria-label="blank ${k}">`); }
     else if (q.type === 'bank') { let k = 0; h += esc(q.q).replace(/_{3,}/g, () => `<span class="slot" data-b="${k++}" aria-label="blank ${k}"></span>`); }
     else h += esc(q.q);
-    h += '</div>' + (q.type === 'fill' || q.type === 'bank' ? '' : `<button type="button" class="say" data-n="${q.n}" title="Read aloud" aria-label="Read aloud">🔊</button>`) + '</div>';
+    h += `</div><button type="button" class="say" data-n="${q.n}" title="Read aloud" aria-label="Read aloud">🔊</button></div>`;
     if (q.img && q.type !== 'label') h += `<img src="${q.img}" alt="">`;
     if (q.type === 'mcq') h += '<div class="opts">' + q.options.map((o, k) => `<button type="button" class="opt" data-n="${q.n}" data-v="${k}"><span class="dot"></span>${esc(o)}</button>`).join('') + '</div>';
     if (q.type === 'multi') h += '<div class="meta">Choose all the correct answers.</div><div class="opts">' + q.options.map((o, k) => `<button type="button" class="opt sq" data-n="${q.n}" data-v="${k}" data-multi="1"><span class="dot"></span>${esc(o)}</button>`).join('') + '</div>';
@@ -300,7 +300,7 @@ function speak(n, btn) {
   const on = btn.classList.contains('on'); speechSynthesis.cancel(); app.querySelectorAll('.say.on').forEach(x => x.classList.remove('on'));
   if (on) return;
   const q = SHEET.questions.find(x => x.n === n), hi = /hindi|sanskrit/i.test(SHEET.subject || '') && /[\u0900-\u097F]/.test(q.q);
-  let t = q.q.replace(/_{3,}/g, ' blank ');
+  let t = q.q.replace(/\s*_{3,}\s*/g, ', ');
   if (q.options) t += '. ' + q.options.map((o, k) => 'Option ' + (k + 1) + ': ' + o).join('. ');
   if (q.type === 'tf') t += '. True or false?';
   if (q.items) t += '. ' + q.items.join('. ');

@@ -123,7 +123,11 @@ async function load() {
     if (!r.ok) throw new Error(d.error || 'The worksheet could not be opened.');
     SHEET = KEY ? asStudent(d.sheet) : d.sheet;
     render();
-  } catch (e) { app.innerHTML = '<p class="msg err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached. Check the internet and try again.' : e.message) + '</p>'; }
+  } catch (e) {
+    const closed = /being checked|sent back/i.test(e.message);
+    app.innerHTML = '<p class="msg err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached. Check the internet and try again.' : e.message) + '</p>'
+      + (closed ? '<p class="msg">Teacher? Open your edit link, or the <a href="worksheet-maker.html">Maker page</a> → My worksheets, to see the reviewer\'s comments.</p>' : '');
+  }
 }
 
 const chip = t => `<span class="chip" draggable="true">${esc(t)}</span>`;

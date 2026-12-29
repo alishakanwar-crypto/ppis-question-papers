@@ -26,6 +26,9 @@ button.ok{background:var(--good);color:#fff;border-color:var(--good)}button.no{b
 .err{color:#B42318}.good{color:var(--good);font-size:13px;font-weight:600}
 .flags{color:#912018;font-size:13px;margin:2px 0}.flags summary{font-weight:700;cursor:pointer}.hint{color:var(--soft);font-size:13px}
 a{color:#1D3A8A}
+#list{overflow-x:auto}
+textarea{font:inherit;font-size:13px;width:100%;min-width:180px;padding:6px 8px;border:1px solid var(--rule);border-radius:4px;margin-bottom:6px}
+#msg{font-weight:600;margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -34,6 +37,7 @@ a{color:#1D3A8A}
 <p class="sub">Retain Bridge · Open each worksheet, try it as a student, then approve it or send it back with a comment. Students can open a worksheet only after it is approved.</p>
 <div class="bar"><label>Show <select id="f"><option value="">All</option><option value="submitted" selected>Waiting for review</option><option value="changes">Changes needed</option><option value="approved">Approved</option></select></label>
 <input id="q" placeholder="Search teacher, grade, subject"><button id="r">Refresh</button><span id="n" class="hint"></span></div>
+<p id="msg" class="good" hidden></p>
 <div id="list" class="hint">Loading…</div>
 </div>
 <script>
@@ -53,22 +57,25 @@ function show() {
   const f = document.getElementById('f').value, q = document.getElementById('q').value.toLowerCase();
   const rows = ALL.filter(s => (!f || s.status === f) && (!q || [s.teacher, s.grade, s.subject, s.title, s.topic].join(' ').toLowerCase().includes(q)));
   document.getElementById('n').textContent = `${rows.length} of ${ALL.length}`;
-  document.getElementById('list').innerHTML = rows.length ? '<table><tr><th style="width:34%">Worksheet</th><th>Teacher</th><th>Grade / Subject</th><th>Concept → Chapter</th><th class="c">Qs</th><th class="c">Attempts</th><th class="c">Status</th><th style="width:210px">Action</th></tr>'
+  document.getElementById('list').innerHTML = rows.length ? '<table><tr><th style="width:34%">Worksheet</th><th style="width:230px">Comment and action</th><th>Teacher</th><th>Grade / Subject</th><th>Concept → Chapter</th><th class="c">Qs</th><th class="c">Attempts</th><th class="c">Status</th></tr>'
     + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>${chk(s.check)}
       <a target="_blank" href="worksheet.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Try as student</a> ·
       <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
+      <td><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button></td>
       <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>
-      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td>
-      <td><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button></td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
+      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
 }
 document.getElementById('list').addEventListener('click', async e => {
   const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; return; }
   const b = e.target.closest('button[data-id]'); if (!b) return;
   let comment = '';
-  if (b.dataset.s === 'changes') { comment = prompt('What should the teacher change?'); if (comment === null) return; }
+  const box = document.getElementById('c-' + b.dataset.id), msg = document.getElementById('msg');
+  if (b.dataset.s === 'changes') { comment = box.value.trim(); if (!comment) { alert('Type your comment for the teacher in the box above the buttons first.'); box.focus(); return; } }
   b.disabled = true;
   const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(b.dataset.id) + '/review', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: KEY, status: b.dataset.s, comment, updated_at: b.dataset.u})});
-  if (!r.ok) alert((await r.json()).error || 'Could not save.'); load();
+  if (!r.ok) { alert((await r.json()).error || 'Could not save.'); b.disabled = false; return; }
+  msg.textContent = b.dataset.s === 'changes' ? 'Sent back to the teacher. She will see your comment in red when she opens her edit link. It is now under "Changes needed".' : 'Approved. Students can now open this worksheet.';
+  msg.hidden = false; load();
 });
 ['f', 'q'].forEach(id => document.getElementById(id).oninput = show);
 document.getElementById('r').onclick = load;

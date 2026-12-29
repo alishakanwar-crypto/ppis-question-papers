@@ -57,13 +57,13 @@ function show() {
   const f = document.getElementById('f').value, q = document.getElementById('q').value.toLowerCase();
   const rows = ALL.filter(s => (!f || s.status === f) && (!q || [s.teacher, s.grade, s.subject, s.title, s.topic].join(' ').toLowerCase().includes(q)));
   document.getElementById('n').textContent = `${rows.length} of ${ALL.length}`;
-  document.getElementById('list').innerHTML = rows.length ? '<table><tr><th style="width:34%">Worksheet</th><th>Teacher</th><th>Grade / Subject</th><th>Concept → Chapter</th><th class="c">Qs</th><th class="c">Attempts</th><th class="c">Status</th><th style="width:230px">Comment and action</th></tr>'
+  document.getElementById('list').innerHTML = rows.length ? '<table><tr><th style="width:34%">Worksheet</th><th style="width:230px">Comment and action</th><th>Teacher</th><th>Grade / Subject</th><th>Concept → Chapter</th><th class="c">Qs</th><th class="c">Attempts</th><th class="c">Status</th></tr>'
     + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>${chk(s.check)}
       <a target="_blank" href="worksheet.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Try as student</a> ·
       <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
+      <td><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button></td>
       <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>
-      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td>
-      <td><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button></td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
+      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
 }
 document.getElementById('list').addEventListener('click', async e => {
   const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; return; }

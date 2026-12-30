@@ -25,6 +25,7 @@ textarea{min-height:70px;resize:vertical}
 button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:4px;padding:9px 16px}
 .btn{background:var(--ink);color:#fff}.btn-red{background:var(--red);color:#fff}
 .ghost{background:#fff;border:1px solid var(--rule);color:var(--soft)}
+#mine a.del{color:#B42318}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .hint{font-size:13px;color:var(--soft)}
 .status{font-size:14px;margin-top:8px}.status.err{color:#B42318}.status.ok{color:var(--good)}
@@ -294,7 +295,18 @@ $('qs').addEventListener('click', e => { const im = e.target.closest('.lab img')
 // ---------------- save, links, my worksheets
 function mine() { try { return JSON.parse(localStorage.getItem('lw_mine') || '[]'); } catch { return []; } }
 function remember(t) { const m = mine().filter(x => x.id !== ID); m.unshift({id: ID, key: KEY, title: t, at: new Date().toLocaleDateString('en-GB')}); localStorage.setItem('lw_mine', JSON.stringify(m.slice(0, 100))); showMine(); }
-function showMine() { const m = mine(); $('mine').innerHTML = m.length ? '<table><tr><th>Worksheet</th><th style="width:110px">Saved</th><th style="width:80px"></th></tr>' + m.map(x => `<tr><td>${esc(x.title || x.id)}</td><td>${esc(x.at)}</td><td><a href="?id=${encodeURIComponent(x.id)}&key=${encodeURIComponent(x.key)}">Open</a></td></tr>`).join('') + '</table>' : 'None yet on this computer.'; }
+function showMine() { const m = mine(); $('mine').innerHTML = m.length ? '<table><tr><th>Worksheet</th><th style="width:110px">Saved</th><th style="width:120px"></th></tr>' + m.map(x => `<tr><td>${esc(x.title || x.id)}</td><td>${esc(x.at)}</td><td><a href="?id=${encodeURIComponent(x.id)}&key=${encodeURIComponent(x.key)}">Open</a> · <a href="#" class="del" data-del="${esc(x.id)}">Delete</a></td></tr>`).join('') + '</table>' : 'None yet on this computer.'; }
+$('mine').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return; e.preventDefault();
+  const x = mine().find(m => m.id === b.dataset.del); if (!x) return;
+  if (!confirm(`Delete "${x.title || x.id}"? Students will no longer be able to open it and its results will be deleted. This cannot be undone.`)) return;
+  try { const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(x.id) + '/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: x.key})});
+    if (!r.ok && r.status !== 404) throw new Error((await r.json()).error || 'Could not delete.');
+  } catch (err) { alert(err.message === 'Failed to fetch' ? 'The school server could not be reached. Try again.' : err.message); return; }
+  localStorage.setItem('lw_mine', JSON.stringify(mine().filter(m => m.id !== x.id)));
+  if (x.id === ID) { location.href = location.pathname + (P.get('api') ? '?api=' + encodeURIComponent(P.get('api')) : ''); return; }
+  showMine();
+});
 function applyCheck(chk) { QS.forEach(q => q.flags = []); ((chk && chk.flags) || []).forEach(f => { const q = QS[f.n - 1]; if (q) q.flags.push(f.issue); }); render(); }
 $('save').onclick = async () => {
   const s = $('sstatus'), sheet = toSheet();

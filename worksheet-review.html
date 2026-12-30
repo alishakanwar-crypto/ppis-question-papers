@@ -21,6 +21,7 @@ th{background:#F0F2F6}
 td.c{text-align:center;white-space:nowrap}
 button{font:inherit;font-weight:600;cursor:pointer;border-radius:4px;padding:5px 10px;border:1px solid var(--rule);background:#fff;color:var(--soft)}
 button.ok{background:var(--good);color:#fff;border-color:var(--good)}button.no{background:var(--red);color:#fff;border-color:var(--red)}
+button.del{background:#fff;color:var(--red);border-color:var(--red)}
 .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .submitted{background:#EEF4FF;color:#1D3A8A}.approved{background:#EAF6EF;color:var(--good)}.changes{background:#FEF3F2;color:#B42318}
 .err{color:#B42318}.good{color:var(--good);font-size:13px;font-weight:600}
@@ -61,12 +62,20 @@ function show() {
     + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>${chk(s.check)}
       <a target="_blank" href="worksheet.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Try as student</a> ·
       <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
-      <td><input id="e-${s.id}" type="email" value="${esc(s.email)}" placeholder="Teacher's email" style="width:100%;margin-bottom:6px;font-size:13px"><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button></td>
+      <td><input id="e-${s.id}" type="email" value="${esc(s.email)}" placeholder="Teacher's email" style="width:100%;margin-bottom:6px;font-size:13px"><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button> <button class="del" data-del="${s.id}" data-t="${esc(s.title)}">Delete</button></td>
       <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>
       <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${s.status === 'approved' && s.auto_at ? 'Approved automatically' : L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
 }
 document.getElementById('list').addEventListener('click', async e => {
   const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; return; }
+  const d0 = e.target.closest('button[data-del]');
+  if (d0) {
+    if (!confirm(`Delete "${d0.dataset.t}"? Students will no longer be able to open it and its results will be deleted. This cannot be undone.`)) return;
+    d0.disabled = true;
+    const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(d0.dataset.del) + '/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: KEY})});
+    if (!r.ok && r.status !== 404) { alert((await r.json()).error || 'Could not delete.'); d0.disabled = false; return; }
+    const msg = document.getElementById('msg'); msg.textContent = `Deleted "${d0.dataset.t}".`; msg.hidden = false; load(); return;
+  }
   const b = e.target.closest('button[data-id]'); if (!b) return;
   let comment = '';
   const box = document.getElementById('c-' + b.dataset.id), msg = document.getElementById('msg');

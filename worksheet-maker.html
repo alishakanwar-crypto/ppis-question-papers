@@ -73,6 +73,7 @@ td.n{width:44px;text-align:center}td.p{width:80px;text-align:center}
     <div><label for="grade">Grade</label><select id="grade"><option value="">Choose</option></select></div>
     <div><label for="subjsel">Subject</label><select id="subjsel"><option value="">Choose</option><optgroup label="Classes 1–8"><option>English</option><option>Hindi</option><option>Mathematics</option><option>EVS</option><option>Science</option><option>Social Science</option><option>Sanskrit</option><option>Punjabi</option><option>Urdu</option><option>French</option><option>German</option><option>Spanish</option><option>Japanese</option><option>Computer Science</option><option>Artificial Intelligence</option><option>General Knowledge</option><option>Value Education</option><option>Art Education</option><option>Music</option><option>Dance</option><option>Health &amp; Physical Education</option></optgroup><optgroup label="Classes 9–10"><option>English Language &amp; Literature</option><option>Hindi Course A</option><option>Hindi Course B</option><option>Mathematics (Standard)</option><option>Mathematics (Basic)</option><option>Science</option><option>Social Science</option><option>History</option><option>Geography</option><option>Political Science</option><option>Economics</option><option>Sanskrit</option><option>Punjabi</option><option>French</option><option>German</option><option>Information Technology</option><option>Artificial Intelligence</option><option>Computer Applications</option><option>Home Science</option><option>Painting</option><option>Music</option><option>Health &amp; Physical Education</option></optgroup><optgroup label="Classes 11–12"><option>English Core</option><option>English Elective</option><option>Hindi Core</option><option>Hindi Elective</option><option>Sanskrit</option><option>Mathematics</option><option>Applied Mathematics</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>Biotechnology</option><option>Computer Science</option><option>Informatics Practices</option><option>Artificial Intelligence</option><option>Data Science</option><option>Web Application</option><option>Accountancy</option><option>Business Studies</option><option>Economics</option><option>Entrepreneurship</option><option>Financial Market Management</option><option>Marketing</option><option>History</option><option>Geography</option><option>Political Science</option><option>Sociology</option><option>Psychology</option><option>Philosophy</option><option>Legal Studies</option><option>Home Science</option><option>Physical Education</option><option>Painting</option><option>Music</option><option>Mass Media Studies</option><option>Fashion Studies</option><option>Knowledge Tradition &amp; Practices of India</option><option>French</option><option>German</option></optgroup><option value="other">Other (type it)</option></select><input id="subject" class="hide" placeholder="Type the subject" style="margin-top:6px"></div>
     <div class="w2"><label for="topic">Topic</label><input id="topic"></div>
+    <div class="w2"><label for="slug">Short link name (fixed once saved)</label><input id="slug" placeholder="Leave blank to make one, e.g. gk7-current-affairs"></div>
     <div class="w2"><label for="concept">Previous-class concept(s)</label><input id="concept" placeholder="e.g. Equivalent fractions, LCM (Grade 5)"></div>
     <div class="w2"><label for="chapter">New-class chapter it leads into</label><input id="chapter" placeholder="e.g. Ch 7 Fractions (Grade 6)"></div>
     <div class="w2"><label for="instructions">Instructions for students</label><input id="instructions" value="Read each question carefully and answer all the questions."></div>
@@ -124,7 +125,7 @@ const API = (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(P.get('api') |
 const BASE = location.href.replace(/[^/]*$/, '');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const META = ['title','teacher','email','grade','subject','topic','concept','chapter','instructions','feedback'];
+const META = ['title','teacher','email','grade','subject','topic','slug','concept','chapter','instructions','feedback'];
 $('email').value = localStorage.getItem('lw-email') || '';
 function syncSubject() { const v = $('subject').value, sel = $('subjsel'); sel.value = v; if (sel.value !== v || (!v && sel.value)) sel.value = v ? 'other' : ''; $('subject').classList.toggle('hide', sel.value !== 'other'); }
 $('subjsel').onchange = () => { const o = $('subjsel').value === 'other'; $('subject').classList.toggle('hide', !o); $('subject').value = o ? '' : $('subjsel').value; if (o) $('subject').focus(); };
@@ -321,7 +322,7 @@ $('save').onclick = async () => {
   $('save').disabled = true; s.className = 'status'; s.textContent = 'Saving and checking your worksheet… this takes about 20 seconds.';
   try { const r = await fetch(API + '/api/lw/sheets', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: ID || undefined, key: KEY || undefined, sheet})});
     const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not save.');
-    ID = d.id; KEY = d.key; STATUS = d.status; APPROVAL = d.approval !== false; if (STATUS !== 'changes') COMMENT = ''; history.replaceState(null, '', '?id=' + encodeURIComponent(ID) + '&key=' + encodeURIComponent(KEY) + (P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : ''));
+    ID = d.id; KEY = d.key; LINK = d.link || ''; if (d.slug) { $('slug').value = d.slug; $('slug').readOnly = true; } STATUS = d.status; APPROVAL = d.approval !== false; if (STATUS !== 'changes') COMMENT = ''; history.replaceState(null, '', '?id=' + encodeURIComponent(ID) + '&key=' + encodeURIComponent(KEY) + (P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : ''));
     remember(sheet.title); showLinks(); applyCheck(d.check); const nf = d.check ? d.check.flags.length : 0;
     s.className = nf ? 'status err' : 'status ok';
     s.textContent = nf ? `${APPROVAL ? 'Saved and sent for review' : 'Saved'}, but the self-check found ${nf} possible problem(s), marked in red above. Fix them and save again.`
@@ -333,13 +334,13 @@ $('save').onclick = async () => {
 };
 const api = () => P.get('api') ? '&api=' + encodeURIComponent(P.get('api')) : '';
 function showLinks() {
-  const stu = BASE + 'worksheet.html?id=' + encodeURIComponent(ID) + api(), edit = location.href;
+  const stu = (!P.get('api') && LINK) || BASE + 'worksheet.html?id=' + encodeURIComponent(ID) + api(), edit = location.href;
   $('st').innerHTML = APPROVAL ? `<span class="pill ${STATUS}">${{submitted: 'Waiting for review', approved: 'Approved', changes: 'Changes needed'}[STATUS] || ''}</span>` : '<span class="pill approved">Open to students</span>';
   $('links').classList.remove('hide'); $('preview').disabled = false; $('rescard').classList.remove('hide');
   $('links').innerHTML = [['Student link', stu, STATUS === 'approved' || !APPROVAL ? '' : ' (works after approval)'], ['Your edit link (keep private)', edit, '']].map(([l, u, n]) =>
     `<div class="row"><label>${l}${n}</label><input readonly value="${esc(u)}"><button class="ghost" data-copy="${esc(u)}">Copy</button></div>`).join('') + (COMMENT ? `<p class="status ${STATUS === 'approved' ? 'ok' : 'err'}">Reviewer's comment: ${esc(COMMENT)}</p>` : '');
 }
-let COMMENT = '', APPROVAL = true;
+let COMMENT = '', APPROVAL = true, LINK = '';
 $('links').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) { navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); } });
 $('preview').onclick = () => window.open('worksheet.html?id=' + encodeURIComponent(ID) + '&key=' + encodeURIComponent(KEY) + api(), '_blank');
 
@@ -367,7 +368,7 @@ $('csv').onclick = () => { if (!RES || !RES.count) return alert('No results yet.
 // ---------------- open an existing worksheet
 (async () => { showMine(); if (!ID || !KEY) return;
   try { const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + '?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error);
-    META.forEach(k => $(k).value = d.sheet[k] || ''); if (!$('feedback').value) $('feedback').value = 'each'; QS = d.sheet.questions.map(q => ({...fromAI({...q, img: 0}), img: q.img || ''})); STATUS = d.status; APPROVAL = d.approval !== false; COMMENT = d.status === 'submitted' ? '' : d.comment || ''; syncSubject(); applyCheck(d.sheet.check);
+    META.forEach(k => $(k).value = d.sheet[k] || ''); if (!$('feedback').value) $('feedback').value = 'each'; QS = d.sheet.questions.map(q => ({...fromAI({...q, img: 0}), img: q.img || ''})); LINK = d.link || ''; $('slug').readOnly = !!d.sheet.slug; STATUS = d.status; APPROVAL = d.approval !== false; COMMENT = d.status === 'submitted' ? '' : d.comment || ''; syncSubject(); applyCheck(d.sheet.check);
     render(); showLinks(); loadResults();
   } catch (e) { $('sstatus').className = 'status err'; $('sstatus').textContent = e.message || 'This worksheet could not be opened.'; } })();
 render();

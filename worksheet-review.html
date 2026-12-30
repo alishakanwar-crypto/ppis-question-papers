@@ -36,7 +36,7 @@ textarea{font:inherit;font-size:13px;width:100%;min-width:180px;padding:6px 8px;
 <div class="wrap">
 <div class="top"><h1>Live Worksheet Review</h1><img src="ppis-logo.png" alt="P.P. International School"></div>
 <p class="sub">Retain Bridge · Open each worksheet, try it as a student, then approve it or send it back with a comment. Students can open a worksheet only after it is approved. Worksheets the self-check finds no problems in are approved automatically; you can still send them back.</p>
-<div class="bar"><label>Show <select id="f"><option value="">All</option><option value="submitted" selected>Waiting for review</option><option value="changes">Changes needed</option><option value="approved">Approved</option></select></label>
+<div class="bar"><label>Show <select id="f"><option value="" selected>All</option><option value="submitted">Waiting for review</option><option value="changes">Changes needed</option><option value="approved">Approved</option></select></label>
 <input id="q" placeholder="Search teacher, grade, subject"><button id="r">Refresh</button><span id="n" class="hint"></span></div>
 <p id="msg" class="good" hidden></p>
 <div id="list" class="hint">Loading…</div>
@@ -51,7 +51,7 @@ let ALL = [];
 const chk = c => !c ? '<span class="hint">Self-check did not run</span><br>' : !c.flags.length ? '<span class="good">Self-check: no problems found</span><br>'
   : `<details class="flags"><summary>Self-check: ${c.flags.length} possible problem(s)</summary>${c.flags.map(f => `Q${f.n}: ${esc(f.issue)}`).join('<br>')}</details>`;
 async function load() {
-  try { const r = await fetch(API + '/api/lw/review?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error); ALL = d.sheets; show(); }
+  try { const r = await fetch(API + '/api/lw/review?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error); ALL = d.sheets.sort((a, b) => (a.status !== 'submitted') - (b.status !== 'submitted')); show(); }
   catch (e) { document.getElementById('list').innerHTML = '<p class="err">' + esc(e.message === 'Failed to fetch' ? 'The school server could not be reached.' : e.message || 'Could not load.') + '</p>'; }
 }
 function show() {

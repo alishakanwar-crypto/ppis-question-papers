@@ -62,7 +62,7 @@ function show() {
     + rows.map(s => `<tr><td><b>${esc(s.title)}</b><br><span class="hint">Updated ${esc(s.updated_at)}</span><br>${chk(s.check)}
       <a target="_blank" href="worksheet.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Try as student</a> ·
       <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
-      <td><input id="e-${s.id}" type="email" value="${esc(s.email)}" placeholder="Teacher's email" style="width:100%;margin-bottom:6px;font-size:13px"><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button> <button class="del" data-del="${s.id}" data-t="${esc(s.title)}">Delete</button></td>
+      <td><input id="e-${s.id}" type="email" value="${esc(s.email)}" placeholder="Teacher's email" style="width:100%;margin-bottom:6px;font-size:13px"><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (optional with Approve, needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button> <button class="del" data-del="${s.id}" data-t="${esc(s.title)}">Delete</button></td>
       <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>
       <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${s.status === 'approved' && s.auto_at ? 'Approved automatically' : L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
 }
@@ -77,14 +77,13 @@ document.getElementById('list').addEventListener('click', async e => {
     const msg = document.getElementById('msg'); msg.textContent = `Deleted "${d0.dataset.t}".`; msg.hidden = false; load(); return;
   }
   const b = e.target.closest('button[data-id]'); if (!b) return;
-  let comment = '';
-  const box = document.getElementById('c-' + b.dataset.id), msg = document.getElementById('msg');
-  if (b.dataset.s === 'changes') { comment = box.value.trim(); if (!comment) { alert('Type your comment for the teacher in the box above the buttons first.'); box.focus(); return; } }
+  const box = document.getElementById('c-' + b.dataset.id), msg = document.getElementById('msg'), comment = box.value.trim();
+  if (b.dataset.s === 'changes') { if (!comment) { alert('Type your comment for the teacher in the box above the buttons first.'); box.focus(); return; } }
   b.disabled = true;
   const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(b.dataset.id) + '/review', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: KEY, status: b.dataset.s, comment, email: document.getElementById('e-' + b.dataset.id).value.trim(), updated_at: b.dataset.u})});
   const d = await r.json(); if (!r.ok) { alert(d.error || 'Could not save.'); b.disabled = false; return; }
   const mail = d.emailed ? ' Email sent to ' + d.emailed + '.' : ' No email sent: add the teacher\'s email in the box to email her next time.';
-  msg.textContent = (b.dataset.s === 'changes' ? 'Sent back to the teacher. She will see your comment in red when she opens her edit link. It is now under "Changes needed".' : 'Approved. Students can now open this worksheet.') + mail;
+  msg.textContent = (b.dataset.s === 'changes' ? 'Sent back to the teacher. She will see your comment in red when she opens her edit link. It is now under "Changes needed".' : 'Approved. Students can now open this worksheet.' + (comment ? ' Your comment goes with the approval email.' : '')) + mail;
   msg.hidden = false; load();
 });
 ['f', 'q'].forEach(id => document.getElementById(id).oninput = show);

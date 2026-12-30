@@ -337,7 +337,7 @@ function showLinks() {
   $('st').innerHTML = APPROVAL ? `<span class="pill ${STATUS}">${{submitted: 'Waiting for review', approved: 'Approved', changes: 'Changes needed'}[STATUS] || ''}</span>` : '<span class="pill approved">Open to students</span>';
   $('links').classList.remove('hide'); $('preview').disabled = false; $('rescard').classList.remove('hide');
   $('links').innerHTML = [['Student link', stu, STATUS === 'approved' || !APPROVAL ? '' : ' (works after approval)'], ['Your edit link (keep private)', edit, '']].map(([l, u, n]) =>
-    `<div class="row"><label>${l}${n}</label><input readonly value="${esc(u)}"><button class="ghost" data-copy="${esc(u)}">Copy</button></div>`).join('') + (COMMENT ? `<p class="status err">Reviewer's comment: ${esc(COMMENT)}</p>` : '');
+    `<div class="row"><label>${l}${n}</label><input readonly value="${esc(u)}"><button class="ghost" data-copy="${esc(u)}">Copy</button></div>`).join('') + (COMMENT ? `<p class="status ${STATUS === 'approved' ? 'ok' : 'err'}">Reviewer's comment: ${esc(COMMENT)}</p>` : '');
 }
 let COMMENT = '', APPROVAL = true;
 $('links').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) { navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); } });
@@ -367,7 +367,7 @@ $('csv').onclick = () => { if (!RES || !RES.count) return alert('No results yet.
 // ---------------- open an existing worksheet
 (async () => { showMine(); if (!ID || !KEY) return;
   try { const r = await fetch(API + '/api/lw/sheets/' + encodeURIComponent(ID) + '?key=' + encodeURIComponent(KEY)); const d = await r.json(); if (!r.ok) throw new Error(d.error);
-    META.forEach(k => $(k).value = d.sheet[k] || ''); if (!$('feedback').value) $('feedback').value = 'each'; QS = d.sheet.questions.map(q => ({...fromAI({...q, img: 0}), img: q.img || ''})); STATUS = d.status; APPROVAL = d.approval !== false; COMMENT = d.status === 'changes' ? d.comment : ''; syncSubject(); applyCheck(d.sheet.check);
+    META.forEach(k => $(k).value = d.sheet[k] || ''); if (!$('feedback').value) $('feedback').value = 'each'; QS = d.sheet.questions.map(q => ({...fromAI({...q, img: 0}), img: q.img || ''})); STATUS = d.status; APPROVAL = d.approval !== false; COMMENT = d.status === 'submitted' ? '' : d.comment || ''; syncSubject(); applyCheck(d.sheet.check);
     render(); showLinks(); loadResults();
   } catch (e) { $('sstatus').className = 'status err'; $('sstatus').textContent = e.message || 'This worksheet could not be opened.'; } })();
 render();

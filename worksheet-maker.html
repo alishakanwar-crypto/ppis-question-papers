@@ -313,6 +313,7 @@ $('save').onclick = async () => {
     remember(sheet.title); showLinks(); applyCheck(d.check); const nf = d.check ? d.check.flags.length : 0;
     s.className = nf ? 'status err' : 'status ok';
     s.textContent = nf ? `${APPROVAL ? 'Saved and sent for review' : 'Saved'}, but the self-check found ${nf} possible problem(s), marked in red above. Fix them and save again.`
+      : d.auto ? 'Saved. The self-check found no problems, so it is approved automatically. You can share the student link now.'
       : (APPROVAL ? 'Saved and sent for review. ' : 'Saved. ') + (d.check ? 'The self-check found no problems. ' : '') + (APPROVAL ? 'You will be able to share the student link once it is approved.' : 'You can share the student link now.');
     if (d.questions < sheet.questions.length) { s.className = 'status err'; s.textContent = `Saved, but ${sheet.questions.length - d.questions} question(s) were incomplete and left out. Check them and save again.`; }
   } catch (e) { s.className = 'status err'; s.textContent = e.message === 'Failed to fetch' ? 'The school server could not be reached. Nothing is lost; try again.' : e.message; }

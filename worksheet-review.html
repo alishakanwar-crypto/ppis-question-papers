@@ -34,7 +34,7 @@ textarea{font:inherit;font-size:13px;width:100%;min-width:180px;padding:6px 8px;
 <body>
 <div class="wrap">
 <div class="top"><h1>Live Worksheet Review</h1><img src="ppis-logo.png" alt="P.P. International School"></div>
-<p class="sub">Retain Bridge · Open each worksheet, try it as a student, then approve it or send it back with a comment. Students can open a worksheet only after it is approved.</p>
+<p class="sub">Retain Bridge · Open each worksheet, try it as a student, then approve it or send it back with a comment. Students can open a worksheet only after it is approved. Worksheets the self-check finds no problems in are approved automatically; you can still send them back.</p>
 <div class="bar"><label>Show <select id="f"><option value="">All</option><option value="submitted" selected>Waiting for review</option><option value="changes">Changes needed</option><option value="approved">Approved</option></select></label>
 <input id="q" placeholder="Search teacher, grade, subject"><button id="r">Refresh</button><span id="n" class="hint"></span></div>
 <p id="msg" class="good" hidden></p>
@@ -63,7 +63,7 @@ function show() {
       <a target="_blank" href="worksheet-maker.html?id=${encodeURIComponent(s.id)}&key=${encodeURIComponent(KEY)}${api}">Edit / results</a>${s.status === 'approved' ? ` · <a href="#" data-copy="${esc(location.href.replace(/[^/]*$/, '') + 'worksheet.html?id=' + s.id)}">Copy student link</a>` : ''}</td>
       <td><input id="e-${s.id}" type="email" value="${esc(s.email)}" placeholder="Teacher's email" style="width:100%;margin-bottom:6px;font-size:13px"><textarea id="c-${s.id}" rows="3" placeholder="Comment for the teacher (needed to send back)"></textarea><button class="ok" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="approved">Approve</button> <button class="no" data-id="${s.id}" data-u="${esc(s.updated_at)}" data-s="changes">Send back</button></td>
       <td>${esc(s.teacher)}</td><td>${esc(s.grade)}<br>${esc(s.subject)}</td><td>${esc(s.concept)}${s.chapter ? ' → ' + esc(s.chapter) : ''}</td>
-      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
+      <td class="c">${s.questions}</td><td class="c">${s.attempts}</td><td class="c"><span class="pill ${s.status}">${s.status === 'approved' && s.auto_at ? 'Approved automatically' : L[s.status]}</span>${s.comment ? '<br><span class="hint">' + esc(s.comment) + '</span>' : ''}</td></tr>`).join('') + '</table>' : '<p class="hint">Nothing here.</p>';
 }
 document.getElementById('list').addEventListener('click', async e => {
   const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Copied'; return; }

@@ -296,7 +296,8 @@ $('qs').addEventListener('click', e => { const im = e.target.closest('.lab img')
 // ---------------- save, links, my worksheets
 function mine() { try { return JSON.parse(localStorage.getItem('lw_mine') || '[]'); } catch { return []; } }
 function remember(t) { const m = mine().filter(x => x.id !== ID); m.unshift({id: ID, key: KEY, title: t, at: new Date().toLocaleDateString('en-GB')}); localStorage.setItem('lw_mine', JSON.stringify(m.slice(0, 100))); showMine(); }
-function showMine() { const m = mine(); $('mine').innerHTML = m.length ? '<table><tr><th>Worksheet</th><th style="width:110px">Saved</th><th style="width:120px"></th></tr>' + m.map(x => `<tr><td>${esc(x.title || x.id)}</td><td>${esc(x.at)}</td><td><a href="?id=${encodeURIComponent(x.id)}&key=${encodeURIComponent(x.key)}">Open</a> · <a href="#" class="del" data-del="${esc(x.id)}">Delete</a></td></tr>`).join('') + '</table>' : 'None yet on this computer.'; }
+function dl(x, fmt) { return esc(API + '/api/lw/sheets/' + encodeURIComponent(x.id) + '/download?fmt=' + fmt + '&key=' + encodeURIComponent(x.key)); }
+function showMine() { const m = mine(); $('mine').innerHTML = m.length ? '<table><tr><th>Worksheet</th><th style="width:110px">Saved</th><th style="width:190px"></th></tr>' + m.map(x => `<tr><td>${esc(x.title || x.id)}</td><td>${esc(x.at)}</td><td><a href="?id=${encodeURIComponent(x.id)}&key=${encodeURIComponent(x.key)}">Open</a> · <a href="${dl(x, 'docx')}">Word</a> · <a href="${dl(x, 'pdf')}">PDF</a> · <a href="#" class="del" data-del="${esc(x.id)}">Delete</a></td></tr>`).join('') + '</table>' : 'None yet on this computer.'; }
 $('mine').addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b) return; e.preventDefault();
   const x = mine().find(m => m.id === b.dataset.del); if (!x) return;
@@ -338,7 +339,7 @@ function showLinks() {
   $('st').innerHTML = APPROVAL ? `<span class="pill ${STATUS}">${{submitted: 'Waiting for review', approved: 'Approved', changes: 'Changes needed'}[STATUS] || ''}</span>` : '<span class="pill approved">Open to students</span>';
   $('links').classList.remove('hide'); $('preview').disabled = false; $('rescard').classList.remove('hide');
   $('links').innerHTML = [['Student link', stu, STATUS === 'approved' || !APPROVAL ? '' : ' (works after approval)'], ['Your edit link (keep private)', edit, '']].map(([l, u, n]) =>
-    `<div class="row"><label>${l}${n}</label><input readonly value="${esc(u)}"><button class="ghost" data-copy="${esc(u)}">Copy</button></div>`).join('') + (COMMENT ? `<p class="status ${STATUS === 'approved' ? 'ok' : 'err'}">Reviewer's comment: ${esc(COMMENT)}</p>` : '');
+    `<div class="row"><label>${l}${n}</label><input readonly value="${esc(u)}"><button class="ghost" data-copy="${esc(u)}">Copy</button></div>`).join('') + `<p class="hint">Download this worksheet with its answer key: <a href="${dl({id: ID, key: KEY}, 'docx')}">Word</a> · <a href="${dl({id: ID, key: KEY}, 'pdf')}">PDF</a></p>` + (COMMENT ? `<p class="status ${STATUS === 'approved' ? 'ok' : 'err'}">Reviewer's comment: ${esc(COMMENT)}</p>` : '');
 }
 let COMMENT = '', APPROVAL = true, LINK = '';
 $('links').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) { navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); } });
